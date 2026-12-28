@@ -29,7 +29,7 @@ quotas et fraîcheurs distincts. Les réconcilier est le cœur du travail.
 
 | Source | Couverture | Contraintes |
 |---|---|---|
-| [Liquipedia (API MediaWiki)](https://liquipedia.net/api-terms-of-use) | Tous titres | Accès libre · CC-BY-SA 3.0 · 1 req/2 s (30 s pour `action=parse`) · `User-Agent` identifiant avec contact · gzip requis |
+| [Liquipedia (API MediaWiki)](https://liquipedia.net/api-terms-of-use) | Tous titres | API réservée en principe à l'édition du wiki (voir plus bas) · CC-BY-SA 3.0 · 1 req/2 s (30 s pour `action=parse`) · `User-Agent` identifiant avec contact · gzip requis |
 | [OpenDota](https://www.opendota.com/api-keys) | Dota 2 | 50 000 appels/mois · 60 req/min |
 | [BALLDONTLIE](https://cs.balldontlie.io/) | Counter-Strike 2 | Clé requise · **matchs réservés au palier payant** · [spécification OpenAPI](https://www.balldontlie.io/openapi/cs.yml) |
 
@@ -85,25 +85,39 @@ contourner reviendrait à mentir sur ce que fait le code. Les instantanés HLTV
 éventuellement versés au dépôt sont collectés manuellement, datés et
 explicitement signalés comme tels.
 
-L'accès à Liquipedia suit ses conditions d'utilisation : requêtes limitées,
-`User-Agent` identifiant, attribution CC-BY-SA.
+L'accès à Liquipedia respecte ses limites techniques : requêtes cadencées,
+`User-Agent` identifiant, attribution CC-BY-SA. Mais ses conditions, relues le
+28 décembre 2026, ne prennent pas en charge l'usage de l'API MediaWiki hors
+édition du wiki et renvoient vers LiquipediaDB, sur demande approuvée. **Aucune
+nouvelle collecte n'y est donc lancée** tant que cette demande n'a pas abouti.
 
-## Le site : explorer, interroger, mettre en graphiques
+## Le site
 
 **En ligne : <https://loukakouuu.github.io/esports-data-platform/>**
 
 [`site/`](site/) ouvre les tables Valorant dans le navigateur, sans serveur :
 DuckDB y tourne en WebAssembly, sur moins de 1 Mo de fichiers Parquet.
 
-- **Dashboards** : six prêts à lire (saison, joueurs, fiche joueur, équipes,
-  agents, armes), à copier et modifier, ou à composer soi-même. Les siens restent
-  dans le navigateur et se partagent par un lien qui les contient en entier.
-- **Explorer** : chaque table, ses colonnes, ses lignes, avec tri et recherche.
-- **Requêter** : du SQL, un graphique, un export CSV. Écrire `$competition`,
-  `$equipe`, `$carte`, `$joueur` ou `$manches_min` dans une requête en fait un
-  filtre du dashboard.
+On choisit un jeu, puis on arrive sur son accueil : derniers matchs, vainqueurs,
+meilleurs joueurs, équipes, agents et cartes. Seul Valorant est ouvert ;
+Counter-Strike et Dota 2 sont annoncés, sans page derrière.
+
+- **Matchs, joueurs, équipes, agents, cartes, armes** : des listes à filtrer
+  (année, circuit, compétition, équipe, rôle, agent, carte), et une fiche par
+  match, par joueur et par équipe. Les filtres vivent dans l'adresse : un lien
+  copié rouvre la même vue.
+- **Recherche** (`Ctrl+K`) : un nom, ou plusieurs. « neon haven » donne les
+  joueurs de Neon sur Haven.
+- **Labo** : six dashboards à copier ou à recomposer, partageables par un lien qui
+  les contient en entier ; les tables, avec tri et recherche ; du SQL, son
+  graphique et son export CSV. `$annee`, `$competition`, `$equipe`, `$carte`,
+  `$agent`, `$joueur` ou `$manches_min` dans une requête devient un filtre.
+
+L'année se choisit partout, mais les matchs ne couvrent que 2026 : 2025 n'en a
+que trois, de Game Changers.
 
 ```bash
+uv run python analysis/fetch_images.py           # site/img : agents, cartes, armes, logos
 uv run python analysis/export_site.py            # site/data : la version publiable
 uv run python analysis/export_site.py --complet  # site/data-local : tout, hors dépôt
 python -m http.server 8137 --bind 127.0.0.1 --directory site
@@ -119,6 +133,15 @@ Les données sont un instantané : elles changent quand on relance l'export. La
 ligue chinoise en est absente côté Liquipedia, et n'apparaît que dans les totaux
 GRID. Le moteur vient de jsDelivr au premier chargement.
 
+**Images.** Agents, cartes et armes appartiennent à Riot Games et sont employés
+selon sa politique « Legal Jibber Jabber », sans but commercial. Les logos
+viennent de Wikimedia Commons, sous licence libre ou dans le domaine public ; le
+site en donne l'auteur et la licence. Une équipe sans logo libre porte un blason à
+ses initiales. Les polices Barlow sont sous licence OFL.
+
+> Esports Data was created under Riot Games' "Legal Jibber Jabber" policy using
+> assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
+
 ## Architecture
 
 ```
@@ -131,8 +154,8 @@ transform/          Modèles dbt : brut → normalisé → tables d'analyse
   models/staging/   Renommage et typage, sans interprétation
   models/marts/     Dimensions et faits, communs aux disciplines
   seeds/            Correspondances assumées, versionnées et discutables
-analysis/           Bilans tirés des tables d'analyse, export des tables du site
-site/               Explorateur, SQL et dashboards dans le navigateur
+analysis/           Bilans tirés des tables d'analyse, export et images du site
+site/               Le site : pages par jeu, recherche, dashboards et SQL dans le navigateur
 models/             Modélisation prédictive et backtests (à venir)
 warehouse/          Entrepôt DuckDB (hors dépôt)
 tests/              Tests de code et tests de données
@@ -271,7 +294,7 @@ devient intéressant, l'historique n'est pas à recollecter.
 - [x] Modèle commun inter-disciplines (dbt)
 - [x] Valorant — lecture des pages de match, liens tournoi → match, file priorisée
 - [x] Valorant — tables d'analyse : rencontre, carte, joueur, manche, veto
-- [ ] Valorant — collecte des niveaux S et A (en cours, 58 heures au total)
+- [ ] Valorant — niveau A et années antérieures (suspendu : accès LiquipediaDB à demander)
 - [x] Valorant — [bilan du S-Tier 2026](analysis/valorant_2026.md) : premières morts, survie, duels d'ouverture
 - [ ] Valorant — analyses : cartes, veto, manches
 - [ ] Valorant — classement des équipes et prédiction, avec backtest
@@ -280,8 +303,8 @@ devient intéressant, l'historique n'est pas à recollecter.
 - [ ] Rapprochement des tournois OpenDota et Liquipedia
 
 Ce qui n'est pas encore fait : l'essentiel des analyses. Un premier bilan de
-saison existe, la collecte des matchs majeurs avance à son rythme de trente
-secondes la page, et rien n'est encore prédit. Liquipedia ne publie ni les armes
+saison existe, la collecte Liquipedia est suspendue faute d'accès adapté, et rien
+n'est encore prédit. Liquipedia ne publie ni les armes
 ni les survivants ; GRID les donne depuis novembre 2026, ligue chinoise comprise.
 L'ordre des morts après la première et les tirs manqués restent hors de portée :
 l'offre gratuite refuse le téléchargement des événements. Les niveaux B et en
@@ -292,4 +315,6 @@ sont pas reliés à leurs tournois, faute d'identifiant commun.
 ## Licence
 
 [MIT](LICENSE). Les données restent soumises aux licences de leurs sources —
-notamment CC-BY-SA 3.0 pour Liquipedia, qui impose l'attribution.
+notamment CC-BY-SA 3.0 pour Liquipedia, qui impose l'attribution — et
+les images de `site/img` à celles de leurs auteurs, listées dans
+`site/img/valorant/index.json`.

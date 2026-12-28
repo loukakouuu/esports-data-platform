@@ -43,7 +43,12 @@ Ne pas les rouvrir sans raison ; elles ont été arbitrées.
 - **vlr.gg ne se collecte pas.** Son `robots.txt` n'interdit presque rien, mais
   ses conditions d'utilisation proscrivent « spider, robot, scraper » et « data
   mining » (vérifié le 2026-11-11). C'est une référence d'analyse, pas une source.
-- **Liquipedia — API MediaWiki, accès libre, aucune demande à déposer.**
+- **Liquipedia — aucune nouvelle collecte par l'API MediaWiki.** Ses conditions,
+  relues le 2026-12-28, disent l'usage hors édition « not supported » et renvoient
+  vers LiquipediaDB, sur demande approuvée ; l'accès automatisé aux pages HTML
+  n'est jamais permis. L'affirmation « accès libre » d'avant était fausse. La
+  demande est à déposer par l'auteur. Ni images ni logos à y prendre. Si une
+  collecte reprend un jour :
   Respecter 1 req/2 s, et 1 req/30 s pour `action=parse`. Supporter gzip.
   Envoyer un `User-Agent` descriptif incluant un contact — un agent générique
   comme `python-requests` se fait bloquer. **Ce contact ne doit pas être en dur
@@ -233,6 +238,17 @@ Riot Games Open Access, servi par GRID : clé gratuite dans `.env`
 Le bilan se régénère par `analysis/valorant_season.py --season 2026`.
 
 ## Le site (2026-12-28)
+
+Refondu le même jour : choix du jeu, puis accueil, sans barre latérale. Adresses
+`#/valorant/<page>/<fiche>?filtres`, une page par fichier dans `site/js/pages/`.
+L'état (année, circuit, filtres) ne vit que dans l'adresse (`state.js`). Thème
+sombre seulement. Ajouter un jeu : `games.js`.
+
+- **Images** : `analysis/fetch_images.py` écrit `site/img/`. Assets Riot par
+  valorant-api.com, avec la mention « Legal Jibber Jabber » au pied de page ;
+  logos de Wikimedia Commons sous licence libre seulement, crédités dans
+  `#/credits`. Pas de logo libre : un blason dessiné, jamais un logo pris ailleurs.
+- **Seule 2026 est couverte** ; 2025 n'a que trois matchs Game Changers.
 
 `site/`, sans bundler ni dépendance installée : DuckDB-WASM 1.32.0 depuis
 jsDelivr, tout le reste en modules écrits à la main.
