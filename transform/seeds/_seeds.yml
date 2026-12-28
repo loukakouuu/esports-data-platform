@@ -63,3 +63,31 @@ seeds:
       - unique_combination:
           arguments:
             combination_of_columns: [player_id, observed_name]
+
+  - name: valorant_team
+    description: >
+      Les équipes Valorant du circuit d'élite et du Game Changers Championship :
+      abréviation, région, et leur nom chez GRID. Aucune source ne donne les
+      trois ensemble, et GRID nomme parfois l'équipe par son partenaire (« Kiwoom
+      DRX », « KRÜ Visa »). Le test `assert_equipes_toutes_situees` échoue dès
+      qu'une équipe joue sans figurer ici.
+    config:
+      column_types:
+        grid_id: varchar
+    columns:
+      - name: team
+        description: Le nom de l'équipe chez Liquipedia, ou son nom usuel en ligue chinoise.
+        data_tests: [not_null, unique]
+      - name: short_name
+        data_tests: [not_null]
+      - name: region
+        description: La ligue régionale d'où vient l'équipe, internationaux compris.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["americas", "emea", "pacific", "china"]
+      - name: grid_id
+        description: Identifiant GRID, par lequel on retrouve le logo. Vide si inconnu.
+      - name: grid_name
+        description: Nom chez GRID, sans la casse ni le suffixe « (1) ».

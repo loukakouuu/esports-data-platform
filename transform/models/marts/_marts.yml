@@ -131,6 +131,16 @@ models:
               arguments:
                 min_value: 0
                 max_value: 1000
+      - name: rating
+        description: >
+          Rating du projet : 1,00 pour le joueur moyen de son circuit sur la
+          saison. Formule et poids dans le modèle. Il descend sous zéro quand
+          un joueur ouvre presque chaque manche par sa mort.
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: -1
+                max_value: 4
       - name: kast_pct
         data_tests:
           - accepted_range:
