@@ -25,6 +25,7 @@ __all__ = ["entrepot_peuple"]
 
 NODE = shutil.which("node")
 PRESETS = Path(__file__).parent / "site" / "presets.mjs"
+STANDINGS = PRESETS.with_name("standings.mjs")
 DETAIL = {"map_key", "round_key", "series_key", "round_number", "scheduled_at"}
 """Les colonnes qui trahiraient un grain plus fin que le joueur et la saison."""
 
@@ -166,3 +167,55 @@ def test_chaque_requete_livree_s_execute_sur_les_tables_publiees() -> None:
         assert voulues <= colonnes, requete["nom"]
         if not requete.get("filtre"):
             assert resultat.fetchall(), requete["nom"]
+
+
+def _table(nom: str, sql: str) -> list[dict[str, Any]]:
+    resultat = duckdb.sql(sql.format(f"'{(PUBLIC / f'{nom}.parquet').as_posix()}'"))
+    return [dict(zip(resultat.columns, ligne, strict=True)) for ligne in resultat.fetchall()]
+
+
+@pytest.mark.skipif(NODE is None, reason="node absent")
+def test_les_classements_retrouvent_les_qualifies_annonces_par_riot() -> None:
+    assert NODE is not None
+    matchs = _table(
+        "fct_series",
+        "SELECT tournament_name, page_title, epoch_ms(played_at) AS played_at, side_1_team, "
+        "side_2_team, side_1_maps, side_2_maps, winning_side FROM {} "
+        "WHERE season = 2026 ORDER BY played_at",
+    )
+    gains = _table("dim_award", "SELECT * FROM {}")
+    sortie = subprocess.run(
+        [NODE, str(STANDINGS)],
+        input=json.dumps({"matches": matchs, "awards": gains}),
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
+    classements: dict[str, list[dict[str, Any]]] = json.loads(sortie)
+
+    equipes: dict[str, set[str]] = {}
+    for match in matchs:
+        equipes.setdefault(match["tournament_name"], set()).update(
+            (match["side_1_team"], match["side_2_team"])
+        )
+    # Un nom de tournoi mal recopié dans le relevé n'afficherait rien, sans erreur.
+    assert {gain["tournament_name"] for gain in gains} == set(classements)
+    for tournoi, lignes in classements.items():
+        assert sorted(ligne["team"] for ligne in lignes) == sorted(equipes[tournoi]), tournoi
+
+    # Le calcul des points ignore qui a joué la suite : retrouver les participants le valide.
+    def envoyes(cible: str) -> list[str]:
+        return [
+            ligne["team"]
+            for lignes in classements.values()
+            for ligne in lignes
+            if cible in ligne["qualifies"]
+        ]
+
+    for cible in (
+        "VALORANT Masters Santiago 2026",
+        "VALORANT Masters London 2026",
+        "VALORANT Champions 2026",
+    ):
+        assert sorted(envoyes(cible)) == sorted(equipes[cible]), cible
+    assert set(envoyes("Esports World Cup 2026")) <= equipes["Esports World Cup 2026"]

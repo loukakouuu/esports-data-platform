@@ -5,7 +5,7 @@ import { t } from "../i18n.js";
 import { quote } from "../parameters.js";
 import { keepUrl, params, season, setParams, shortName, teams as known, to, where } from "../state.js";
 import { METRICS, playersSql, roleSql } from "../stats.js";
-import { phases, podium, qualified, regionOf } from "../tournament.js";
+import { finalTable, phases, podium, qualified, regionOf } from "../tournament.js";
 import { agentColor, agentIcon, CIRCUITS, crest, dataTable, day, empty, fact, listPage, longDay, MATCH, matchCard, meter, metricText, playerLink, records, section, splash, teamColor, teamLink } from "../ui.js";
 
 const TINTS = { international: "#ff4655", americas: "#e76624", emea: "#7cc21a", pacific: "#1fa7c9", china: "#d9a441", gc: "#a45be0" };
@@ -146,8 +146,38 @@ const drawGroups = (phase) => h("div", { class: "tiles", style: "--min:440px" },
 
 const onlyScores = (matches) => matches[0].page_title.startsWith("GRID") ? h("p", { class: "note" }, t("D'après GRID, qui nous donne les scores de la ligue chinoise mais pas ses feuilles de match : ni Rating ni agents ici.")) : null;
 
+const AWARDS = "SELECT tournament_name, basis, rank_from, rank_to, prize_usd, points, points_kind, qualifies_for, source_url, checked_on FROM dim_award";
+const KINDS = { vct: [t("Points VCT"), t("Points de championnat du circuit VCT, victoires de poule comprises.")], ewc: [t("Points de club"), t("Points du championnat des clubs de l'Esports World Cup.")] };
+const host = (url) => new URL(url).hostname.replace(/^www\./, "");
+
+// Le classement final : la place vient des matchs, ce qu'elle rapporte d'un relevé sourcé.
+async function drawStandings({ name }) {
+  const [awards, rows] = await Promise.all([records(AWARDS), records(`SELECT ${MATCHES} FROM fct_series WHERE season = (SELECT max(season) FROM fct_series WHERE tournament_name = ${quote(name)}) ORDER BY played_at`)]);
+  const { lines, kind } = finalTable(name, grouped(rows, (match) => match.tournament_name), awards);
+  const mine = awards.filter((award) => award.tournament_name === name);
+  const some = (key) => lines.some((line) => line[key]);
+  const none = () => h("span", { class: "muted" }, "–");
+  const ticket = (line, target) => h("a", { class: "ticket", href: to("tournoi", target) }, shortName(target), line.byPoints ? h("small", {}, t("aux points")) : null);
+  const sources = [...new Set(mine.flatMap((award) => award.source_url.split(";")))];
+  const tickets = (line) => line.qualifies.map((target) => ticket(line, target));
+  // Sur un écran étroit, la qualification passe sous le nom de l'équipe.
+  return [section(t("Classement final"), null, h("div", { class: "standings" }, dataTable(lines, [
+    { label: t("Place"), num: true, cell: (line) => h("strong", {}, line.from === line.to ? String(line.from) : `${line.from}–${line.to}`) },
+    { label: t("Équipe"), cell: (line) => [teamLink(line.team, 30), h("a", { class: "brief", href: to("equipe", line.team), title: line.team }, crest(line.team, 26), known.get(line.team)?.short_name ?? line.team), line.qualifies.length ? h("div", { class: "under" }, tickets(line)) : null] },
+    some("prize") ? { label: t("Gains"), num: true, cell: (line) => line.prize ? money(line.prize) : none() } : null,
+    kind ? { label: KINDS[kind][0], title: KINDS[kind][1], num: true, cell: (line) => line.points ? h("span", { title: line.fromWins ? t`Dont ${line.fromWins} en poules` : null }, `+${line.points}`) : none() } : null,
+    kind === "vct" ? { label: t("Total saison"), title: t("Points VCT de l'équipe depuis janvier, ce tournoi compris."), num: true, cell: (line) => String(line.total) } : null,
+    lines.some((line) => line.qualifies.length) ? { label: t("Qualification"), class: "last", cell: (line) => line.qualifies.length ? h("div", { class: "row", style: "gap:6px" }, tickets(line)) : none() } : null,
+  ].filter(Boolean)))),
+  h("div", { class: "stack note", style: "gap:4px" },
+    some("prize") ? null : h("p", {}, t("Nous n'avons trouvé aucune dotation publiée pour ce tournoi.")),
+    h("p", {}, t("Les places viennent des matchs joués ; les équipes tombées au même tour se partagent la leur.")),
+    sources.length ? h("p", {}, t`Gains, points et qualifications relevés à la main le ${day(mine[0].checked_on)} :`, " ", sources.flatMap((url, index) => [index ? ", " : null, h("a", { href: url, target: "_blank", rel: "noopener" }, host(url))])) : null)];
+}
+
 const VIEWS = {
   affiche: [t("Affiche"), async ({ found, name }) => [name === "VCT 2026: China Kickoff" ? h("p", { class: "note" }, t("GRID n'a pas gardé un match du premier tour, FunPlus Phoenix contre TYLOO : il manque au tableau.")) : null, ...found.map((phase) => section(phase.title, null, DRAW[phase.kind](phase)))]],
+  classement: [t("Classement"), drawStandings],
   equipes: [t("Équipes"), async ({ name, winners, teams, matches }) => {
     const rows = await records(`SELECT team, player, arg_max(player_name, played_at) AS nom, mode(agent) AS agent, ${roleSql()} AS role, count(*) AS cartes, round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating
       FROM fct_player_map WHERE ${where({ competition: name, fiche: true })} AND team IS NOT NULL GROUP BY 1, 2 ORDER BY cartes DESC, rating DESC`);

@@ -110,6 +110,13 @@ Counter-Strike et Dota 2 sont annoncés, sans page derrière.
 - **Tournois** : l'affiche de chaque compétition, poules et tableaux compris,
   reconstruite à partir des seuls matchs. La saison se lit dans l'ordre, les
   rendez-vous internationaux en grand.
+- **Classement final** de chaque tournoi : la place, les gains, les points VCT et le
+  total de la saison, les qualifications. Les places se calculent sur les matchs ; ce
+  qu'elles rapportent vient d'un relevé manuel sourcé et daté,
+  [`valorant_award.csv`](transform/seeds/valorant_award.csv). Deux tests le tiennent :
+  les gains font la dotation annoncée, et le total de points redonne exactement les
+  équipes présentes à Santiago, Londres et Shanghai. Aucune dotation n'a été trouvée
+  pour les Kickoff, les Stage 1 et les qualifications de l'Esports World Cup.
 - **Phase suisse** des Masters : chaque tour, les affrontements par bilan, puis les
   équipes qualifiées et éliminées. Chaque poule déplie ses matchs, cartes comprises.
 - **MVP** d'une carte, d'un match et d'un tournoi : le meilleur Rating du projet,

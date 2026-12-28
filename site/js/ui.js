@@ -237,7 +237,7 @@ export async function listPage(page, { title, tabs, intro, filters, regions = tr
 // Un tableau dont chaque colonne sait se dessiner. Le tri vit dans l'adresse.
 export function dataTable(rows, columns, { sort, onSort } = {}) {
   return h("div", { class: rows.length > 20 ? "tablewrap" : "tablewrap whole", tabindex: "0", role: "region", "aria-label": t("Tableau") }, h("table", {},
-    h("thead", {}, h("tr", {}, columns.map((entry) => h("th", { scope: "col", class: entry.num ? "num" : null, title: entry.title, "aria-sort": sort && sort.key === entry.key ? (sort.desc ? "descending" : "ascending") : null },
+    h("thead", {}, h("tr", {}, columns.map((entry) => h("th", { scope: "col", class: entry.class ?? (entry.num ? "num" : null), title: entry.title, "aria-sort": sort && sort.key === entry.key ? (sort.desc ? "descending" : "ascending") : null },
       onSort && entry.key && entry.num ? h("button", { type: "button", onclick: () => onSort(entry.key) }, entry.label, sort.key === entry.key ? (sort.desc ? " ↓" : " ↑") : "") : entry.label)))),
-    h("tbody", {}, rows.map((row, index) => h("tr", {}, columns.map((entry) => h("td", { class: entry.num ? "num" : null }, entry.cell ? entry.cell(row, index) : format(row[entry.key]))))))));
+    h("tbody", {}, rows.map((row, index) => h("tr", {}, columns.map((entry) => h("td", { class: entry.class ?? (entry.num ? "num" : null) }, entry.cell ? entry.cell(row, index) : format(row[entry.key]))))))));
 }

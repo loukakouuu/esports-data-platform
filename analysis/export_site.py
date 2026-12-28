@@ -30,12 +30,15 @@ LOCAL = SITE / "data-local"
 
 LIQUIPEDIA = "Liquipedia"
 GRID = "GRID"
+PROJECT = "Projet"
 
 NOTES = {
     "acs": "Score de combat moyen par manche",
     "aces": "Manches à cinq kills ou plus",
     "adr": "Dégâts moyens par manche",
     "agent": "Agent joué",
+    "basis": "place, victoire_poule (par match gagné) ou points_saison (places aux points)",
+    "checked_on": "Jour où la source a été lue",
     "circuit": "open, ou game_changers",
     "clutch_player": "Joueur resté seul et vainqueur de la manche, selon Liquipedia",
     "clutches_won": "Manches gagnées en restant seul, selon Liquipedia",
@@ -59,6 +62,9 @@ NOTES = {
     "player_name": "Pseudo affiché",
     "rounds_played": "Manches jouées",
     "rounds_with_hit": "Manches où l'arme a touché au moins une fois",
+    "points_kind": "vct pour les points de championnat, ewc pour les points de club",
+    "prize_usd": "Gain de chaque équipe à cette place, en dollars",
+    "qualifies_for": "Tournois où la place envoie, séparés par un point-virgule",
     "quadra_kills": "Manches à quatre kills",
     "rating": "Rating du projet : 1,00 pour le joueur moyen de son circuit",
     "region": "Ligue régionale de l'équipe : americas, emea, pacific ou china",
@@ -116,6 +122,14 @@ EXPORTS = (
         LIQUIPEDIA,
         "Les équipes du circuit d'élite : abréviation et région, tenues par le projet.",
         "SELECT team, short_name, region FROM staging.valorant_team",
+    ),
+    Export(
+        "dim_award",
+        PROJECT,
+        "Ce que rapporte chaque place d'un tournoi : gains, points, qualification. "
+        "Relevé à la main, source et date sur chaque ligne.",
+        "SELECT * REPLACE (CAST(checked_on AS VARCHAR) AS checked_on) "
+        "FROM staging.valorant_award",
     ),
     Export(
         "dim_tournament",

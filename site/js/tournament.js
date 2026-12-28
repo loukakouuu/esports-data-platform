@@ -159,6 +159,71 @@ export function qualified(found) {
   return last.sides.flatMap((side) => side.at(-1).map(winnerOf)).filter(Boolean);
 }
 
+// Le classement complet : une équipe se classe là où son tournoi s'est arrêté. Celles
+// qui tombent au même tour partagent leur place, « 5–6 » par exemple.
+export function standings(found) {
+  const lines = [];
+  const placed = new Set();
+  const tier = (teams) => {
+    const fresh = [...new Set(teams)].filter((team) => team && !placed.has(team));
+    const [from, to] = [lines.length + 1, lines.length + fresh.length];
+    for (const team of fresh) { placed.add(team); lines.push({ team, from, to }); }
+  };
+  for (const phase of [...found].reverse()) {
+    if (phase.kind === "groups") {
+      const tables = phase.tables.map((table) => table.rows.map((row) => row.team).filter((team) => !placed.has(team)));
+      for (let index = 0; index < Math.max(...tables.map((table) => table.length)); index += 1) tier(tables.map((table) => table[index]));
+      continue;
+    }
+    if (phase.kind === "swiss") {
+      for (const won of [1, 0]) tier(phase.out.filter((line) => line.won === won).map((line) => line.team));
+      continue;
+    }
+    if (phase === found.at(-1)) {
+      for (const team of podium(found)) tier([team]);
+      if (phase.third) tier([loserOf(phase.third)]);
+      tier(qualified(found));
+    }
+    // Le dernier match des barrages passe pour une finale : son perdant sort le premier.
+    if (phase.final) tier([loserOf(phase.final)]);
+    // Seul le dernier match d'une équipe dit où elle est tombée.
+    const last = new Map([...phase.matches].sort(byTime).flatMap((match) => [[match.side_1_team, match], [match.side_2_team, match]]));
+    for (const side of phase.sides) for (const round of [...side].reverse()) tier(round.map(loserOf).filter((team) => round.includes(last.get(team))));
+  }
+  return lines;
+}
+
+// Ce que chaque place rapporte : `awards` est la table dim_award.
+export function rewards(found, awards) {
+  const perWin = awards.find((award) => award.basis === "victoire_poule")?.points ?? 0;
+  const wins = new Map(found.filter((phase) => phase.kind === "groups").flatMap((phase) => phase.tables.flatMap((table) => table.rows.map((row) => [row.team, row.won]))));
+  return standings(found).map((line) => {
+    const award = awards.find((one) => one.basis === "place" && one.rank_from <= line.from && line.to <= one.rank_to);
+    const fromWins = perWin * (wins.get(line.team) ?? 0);
+    return { ...line, prize: award?.prize_usd ?? null, points: (award?.points ?? 0) + fromWins, fromWins, qualifies: award?.qualifies_for?.split(";") ?? [] };
+  });
+}
+
+// Le classement d'un tournoi avec le total de points de la saison à sa clôture.
+// `tournaments` donne les matchs de chaque tournoi par son nom. Les places aux
+// points vont aux mieux dotés de ceux qui ne sont pas déjà qualifiés.
+export function finalTable(name, tournaments, awards) {
+  const of = (one) => awards.filter((award) => award.tournament_name === one);
+  const ends = (one) => Math.max(...tournaments.get(one).map((match) => match.played_at));
+  const lines = rewards(phases(tournaments.get(name)), of(name));
+  const kind = of(name).find((award) => award.points_kind)?.points_kind ?? null;
+  if (kind !== "vct") return { lines, kind };
+  const totals = new Map();
+  for (const one of tournaments.keys()) {
+    if (ends(one) > ends(name) || !of(one).some((award) => award.points_kind === "vct")) continue;
+    for (const line of rewards(phases(tournaments.get(one)), of(one))) totals.set(line.team, (totals.get(line.team) ?? 0) + line.points);
+  }
+  for (const line of lines) line.total = totals.get(line.team);
+  const race = of(name).find((award) => award.basis === "points_saison");
+  if (race) for (const line of lines.filter((one) => !one.qualifies.includes(race.qualifies_for)).sort((a, b) => b.total - a.total).slice(0, race.rank_to)) Object.assign(line, { qualifies: [...line.qualifies, race.qualifies_for], byPoints: true });
+  return { lines, kind };
+}
+
 export function regionOf(name) {
   return /Game Changers/.test(name) ? "gc" : /Americas/.test(name) ? "americas" : /EMEA/.test(name) ? "emea" : /Pacific/.test(name) ? "pacific" : /China/.test(name) ? "china" : "international";
 }

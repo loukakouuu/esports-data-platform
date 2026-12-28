@@ -34,6 +34,66 @@
    ]
   },
   {
+   "name": "dim_award",
+   "source": "Projet",
+   "description": "Ce que rapporte chaque place d'un tournoi : gains, points, qualification. Relevé à la main, source et date sur chaque ligne.",
+   "file": "dim_award.parquet",
+   "bytes": 4456,
+   "rows": 105,
+   "columns": [
+    {
+     "name": "tournament_name",
+     "type": "VARCHAR",
+     "note": "Compétition"
+    },
+    {
+     "name": "basis",
+     "type": "VARCHAR",
+     "note": "place, victoire_poule (par match gagné) ou points_saison (places aux points)"
+    },
+    {
+     "name": "rank_from",
+     "type": "INTEGER",
+     "note": null
+    },
+    {
+     "name": "rank_to",
+     "type": "INTEGER",
+     "note": null
+    },
+    {
+     "name": "prize_usd",
+     "type": "INTEGER",
+     "note": "Gain de chaque équipe à cette place, en dollars"
+    },
+    {
+     "name": "points",
+     "type": "INTEGER",
+     "note": null
+    },
+    {
+     "name": "points_kind",
+     "type": "VARCHAR",
+     "note": "vct pour les points de championnat, ewc pour les points de club"
+    },
+    {
+     "name": "qualifies_for",
+     "type": "VARCHAR",
+     "note": "Tournois où la place envoie, séparés par un point-virgule"
+    },
+    {
+     "name": "source_url",
+     "type": "VARCHAR",
+     "note": null
+    },
+    {
+     "name": "checked_on",
+     "type": "VARCHAR",
+     "note": "Jour où la source a été lue"
+    }
+   ]
+  },
+  {
    "name": "dim_tournament",
    "source": "Liquipedia",
    "description": "Un tournoi par ligne, tous niveaux confondus.",
@@ -843,7 +903,7 @@
    "source": "Liquipedia",
    "description": "La saison d'un joueur : totaux et taux.",
    "file": "agg_player_season.parquet",
-   "bytes": 40640,
+   "bytes": 40636,
    "rows": 406,
    "columns": [
     {

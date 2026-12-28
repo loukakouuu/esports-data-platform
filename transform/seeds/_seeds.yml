@@ -64,6 +64,44 @@ seeds:
           arguments:
             combination_of_columns: [player_id, observed_name]
 
+  - name: valorant_award
+    description: >
+      Ce que rapporte chaque place d'un tournoi Valorant d'élite : gains, points
+      et qualification. Aucune source collectée ne le donne : c'est un relevé
+      manuel, avec l'adresse lue et le jour. Une place absente n'a rien rapporté
+      à notre connaissance. Le test `assert_gains_egalent_dotation` vérifie que
+      les gains d'un tournoi font bien sa dotation.
+    config:
+      column_types:
+        points: integer
+        prize_usd: integer
+    columns:
+      - name: tournament_name
+        data_tests: [not_null]
+      - name: basis
+        description: >
+          « place », « victoire_poule » (points par match de poule gagné) ou
+          « points_saison » (places données aux mieux classés aux points).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["place", "victoire_poule", "points_saison"]
+      - name: points_kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["vct", "ewc"]
+      - name: source_url
+        description: Les pages lues, séparées par un point-virgule.
+        data_tests: [not_null]
+      - name: checked_on
+        data_tests: [not_null]
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [tournament_name, basis, rank_from]
+
   - name: valorant_team
     description: >
       Les équipes Valorant du circuit d'élite et du Game Changers Championship :

@@ -63,7 +63,7 @@ export async function explorer(page, name) {
   }
 
   page.replaceChildren(h("div", { class: "wrap" }, laboTabs("tables"),
-    h("nav", { class: "stack", "aria-label": "Tables", style: "gap:8px" }, ["Liquipedia", "GRID"].map((source) => h("div", { class: "chips" }, h("span", { class: "muted small", style: "width:80px;align-self:center" }, source),
+    h("nav", { class: "stack", "aria-label": "Tables", style: "gap:8px" }, [["Liquipedia", "Liquipedia"], ["GRID", "GRID"], ["Projet", t("Projet")]].map(([source, label]) => h("div", { class: "chips" }, h("span", { class: "muted small", style: "width:80px;align-self:center" }, label),
       manifest.tables.filter((known) => known.source === source).map((known) => h("a", { class: "chip", href: to("labo", "tables", { table: known.name }), "aria-current": known === table ? "page" : null }, known.name))))),
     h("section", { class: "stack" },
       h("div", { class: "row between" }, h("div", {}, h("h1", { style: "overflow-wrap:anywhere" }, table.name), h("p", { class: "muted" }, t`${table.description} ${format(table.rows)} lignes.`)),

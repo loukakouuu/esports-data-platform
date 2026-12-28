@@ -279,6 +279,14 @@ sombre seulement. Ajouter un jeu : `games.js`.
 - **MVP** : meilleur Rating, avec au moins la moitié des manches du plus présent.
 - **3K, 4K, aces** : comptés dans `agg_player_survival` à l'export, en totaux de
   saison seulement, comme tout le détail GRID.
+- **Gains, points, qualifications** : aucune source collectée ne les donne. Graine
+  manuelle `valorant_award` (adresse et date par ligne), exportée en `dim_award` ;
+  places calculées par `standings` et `finalTable` (`tournament.js`). Une place à
+  l'EWC partagée de 5e à 8e vaut 200 points de club. À chaque nouveau tournoi,
+  compléter la graine, sinon `test_site.py` échoue.
+- **GRID connaît l'EWC 2026 et Pacific Stage 1, mais n'en sert aucun match** à notre
+  clé (revérifié le 2026-12-28 par identifiant de tournoi) : scores et feuilles de
+  match viennent de Liquipedia, armes et multi-kills manquent.
 - **Menu** : sept onglets. Agents, cartes et armes partagent « Méta » ; la liste des
   matchs existe toujours, sans onglet (demande de l'auteur).
 - **Publication** : `.github/stamp_site.py` ajoute la version à chaque adresse de

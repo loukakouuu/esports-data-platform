@@ -156,6 +156,7 @@ label.field.inline { display: flex; align-items: center; gap: 8px; height: 42px;
 .pick { position: relative; flex: 0 0 230px; min-width: 0; } .filters .pick > button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; font-weight: 400; } .pick > button::after { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); } .pick > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu { position: absolute; z-index: 25; top: calc(100% + 6px); left: 0; width: min(340px, calc(100vw - 2 * var(--pad))); background: var(--surface); border: 1px solid var(--axis); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.55); padding: 8px; } .menu input { width: 100%; } .options { max-height: min(380px, 50vh); overflow: auto; margin-top: 6px; } .options h4 { margin: 0; padding: 10px 10px 4px; font: 500 13px/1 Barlow, sans-serif; color: var(--ink-2); } .options button { display: flex; align-items: center; gap: 10px; width: 100%; height: auto; border: 0; background: none; text-align: left; padding: 8px 10px; font-weight: 400; } .options .at, .options button:hover { background: var(--raised); } .options [aria-selected=true] { color: var(--accent); font-weight: 600; }
 .lang { display: flex; margin-left: auto; padding: 3px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); } .lang button { border: 0; background: none; color: var(--ink-2); padding: 4px 9px; font-size: 14px; border-radius: 7px; } .lang [aria-pressed=true] { background: var(--raised); color: var(--ink); font-weight: 600; }
+.ticket { padding: 4px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink); text-decoration: none; white-space: nowrap; font-weight: 600; } .ticket:hover { background: color-mix(in srgb, var(--accent) 38%, transparent); } .ticket small { margin-left: 6px; color: var(--ink-2); font-weight: 400; }
 .note { border-left: 3px solid var(--accent); padding: 4px 14px; color: var(--ink-2); max-width: 90ch; margin-bottom: 14px; } .note a { color: var(--ink); }
 .lines { display: grid; gap: 7px; } .lines li { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .lines a { font-weight: 500; }
 .big { font: 700 1.6rem/1 var(--display); }
@@ -231,3 +232,10 @@ svg.chart .mark { cursor: default; outline: none; } svg.chart .mark:hover .ink, 
   .first b { font-size: 3.4rem; } .mapbanner { padding: 16px 12px; gap: 8px; } .mapbanner .s { font-size: 2.2rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+.standings .brief, .standings .under { display: none; }
+@media (max-width: 640px) {
+  .standings .who { display: none; } .standings .brief { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; text-decoration: none; }
+  .standings .under { display: grid; gap: 4px; justify-items: start; margin-top: 6px; } .standings .ticket { font-size: .8rem; padding: 2px 7px; }
+  .standings th, .standings td { padding-left: 6px; padding-right: 6px; font-size: 14px; } .standings th { white-space: normal; }
+  .standings .ticket small { display: block; margin: 0; } .standings :is(th, td).last { display: none; }
+}
