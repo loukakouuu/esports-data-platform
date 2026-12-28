@@ -1,6 +1,7 @@
 // Les équipes : la liste, puis la fiche.
 
 import { format, h } from "../dom.js";
+import { lang, t } from "../i18n.js";
 import { quote } from "../parameters.js";
 import { asked, SHEETS } from "../lexicon.js";
 import { params, REGIONS, teams, to, where } from "../state.js";
@@ -8,13 +9,14 @@ import { METRICS, playersSql, teamMaps } from "../stats.js";
 import { crest, dataTable, empty, fact, filterBar, listPage, MATCH, matchCard, meter, metricText, nothing, playerLink, more, records, section, splash, teamColor } from "../ui.js";
 import { chineseSeason } from "./players.js";
 
-const form = (text) => h("span", { class: "form", role: "img", "aria-label": `Derniers matchs, du plus récent : ${text}` }, [...(text ?? "")].map((letter) => h("i", { class: letter === "V" ? "w" : null }, letter)));
+const letters = (text) => lang === "en" ? (text ?? "").replaceAll("V", "W").replaceAll("D", "L") : text ?? "";
+const form = (text) => h("span", { class: "form", role: "img", "aria-label": t`Derniers matchs, du plus récent : ${letters(text)}` }, [...(text ?? "")].map((letter) => h("i", { class: letter === "V" ? "w" : null }, letters(letter))));
 
 const SERIES = (extra = "TRUE", scope = {}) => `SELECT unnest([side_1_team, side_2_team]) AS team, unnest([1, 2]) AS camp, winning_side, played_at, series_key FROM fct_series WHERE ${where(scope)} AND ${extra}`;
 
 export async function teamList(page) {
   await listPage(page, {
-    title: "Équipes", intro: "Classées par cartes gagnées. Celles qui ont peu joué viennent après les autres.", filters: { search: "Équipe, abréviation, joueur", main: ["competition", "carte"] },
+    title: t("Équipes"), intro: t("Classées par cartes gagnées. Celles qui ont peu joué viennent après les autres."), filters: { search: t("Équipe, abréviation, joueur"), main: ["competition", "carte"] },
     render: async () => {
       const { sql } = await asked({ equipe: SHEETS.equipe, region: SHEETS.region, joueur: (values) => `team IN (SELECT team FROM fct_player_map WHERE ${SHEETS.joueur(values)})` });
       if (!sql) return nothing();
@@ -25,14 +27,14 @@ export async function teamList(page) {
       if (!rows.length) return nothing();
       return h("div", { class: "tiles", style: "--min:290px" }, rows.map((row) => h("a", { class: "tile", href: to("equipe", row.team), style: `background:linear-gradient(140deg, color-mix(in srgb, ${teamColor(row.team)} 38%, var(--surface)), var(--surface) 65%)` },
         h("div", { class: "row between", style: "flex-wrap:nowrap" }, crest(row.team, 56), form(row.forme)), h("h3", {}, row.team),
-        h("div", { class: "facts" }, fact(`${format(row.victoires)} %`, "cartes gagnées"), fact(`${row.gagnees}-${row.cartes - row.gagnees}`, params.carte ? `sur ${params.carte}` : "bilan")), meter(row.victoires, teamColor(row.team)))));
+        h("div", { class: "facts" }, fact(t`${format(row.victoires)} %`, t("cartes gagnées")), fact(`${row.gagnees}-${row.cartes - row.gagnees}`, params.carte ? t`sur ${params.carte}` : t("bilan"))), meter(row.victoires, teamColor(row.team)))));
     },
   });
 }
 
 export async function teamPage(page, team) {
   const [known] = await records(`SELECT count(*) AS n FROM fct_series WHERE ${quote(team)} IN (side_1_team, side_2_team)`);
-  if (!known.n) return page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "Équipe introuvable"), h("a", { href: to("equipes") }, "Voir toutes les équipes")));
+  if (!known.n) return page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, t("Équipe introuvable")), h("a", { href: to("equipes") }, t("Voir toutes les équipes"))));
   const mine = `${quote(team)} IN (side_1_team, side_2_team)`;
   const bar = await filterBar({ main: ["competition"], among: `SELECT series_key FROM fct_series WHERE ${mine}` }, () => teamPage(page, team));
   const scope = { fiche: true };
@@ -56,11 +58,11 @@ export async function teamPage(page, team) {
       record.matchs ? h("div", { class: "row", style: "gap:24px" }, h("div", { class: "facts" }, fact(`${record.gagnes}-${record.matchs - record.gagnes}`, "matchs"), fact(`${won}-${played - won}`, "cartes")), form(record.forme)) : null))),
     record.matchs ? h("div", { class: "wrap" }, bar,
       league,
-      !players.length ? null : section(chinese ? "Joueurs, tournois internationaux" : "Joueurs", h("span", { class: "muted small" }, "Tous ceux alignés, du plus présent au moins présent"), dataTable(players, [
-        { label: "Joueur", cell: (row) => playerLink(row.player, row.nom, row.agent, 40) }, { key: "cartes", label: "Cartes", num: true }, { key: "manches", label: "Manches", num: true },
+      !players.length ? null : section(chinese ? t("Joueurs, tournois internationaux") : t("Joueurs"), h("span", { class: "muted small" }, t("Tous ceux alignés, du plus présent au moins présent")), dataTable(players, [
+        { label: t("Joueur"), cell: (row) => playerLink(row.player, row.nom, row.agent, 40, row.role) }, { key: "cartes", label: t("Cartes"), num: true }, { key: "manches", label: t("Manches"), num: true },
         ...Object.entries(METRICS).map(([name, metric]) => ({ label: metric.label, title: metric.title, num: true, cell: (row) => metricText(name, row[name], metric) })),
       ])),
-      section("Cartes", h("span", { class: "muted small" }, "Victoires, manches d'attaque gagnées, veto"), h("div", { class: "tiles", style: "--min:240px" }, maps.map((row) => h("a", { class: "tile map", href: to("carte", row.map_name) }, splash(row.map_name), h("h3", {}, row.map_name),
-        h("div", { class: "facts" }, fact(`${format(row.victoires)} %`, `${row.gagnees}-${row.cartes - row.gagnees}`), fact(`${format(row.attaque)} %`, "attaque"), vetoOf.has(row.map_name) ? fact(`${vetoOf.get(row.map_name).choisie} / ${vetoOf.get(row.map_name).interdite}`, "choisie / interdite") : null), meter(row.victoires, teamColor(team)))))),
-      section("Derniers matchs", more("Tous ses matchs", to("matchs", null, { equipe: team, region: teams.get(team) && !/GC$|Gozen|Blaze|Gold|Nebula|Female|Brazil/.test(team) ? undefined : "gc" })), h("div", { class: "matches" }, last.map(matchCard)))) : h("div", { class: "wrap" }, bar, empty("Cette équipe n'a pas joué ce tournoi.")));
+      section(t("Cartes"), h("span", { class: "muted small" }, t("Victoires, manches d'attaque gagnées, veto")), h("div", { class: "tiles", style: "--min:240px" }, maps.map((row) => h("a", { class: "tile map", href: to("carte", row.map_name) }, splash(row.map_name), h("h3", {}, row.map_name),
+        h("div", { class: "facts" }, fact(t`${format(row.victoires)} %`, `${row.gagnees}-${row.cartes - row.gagnees}`), fact(t`${format(row.attaque)} %`, "attaque"), vetoOf.has(row.map_name) ? fact(`${vetoOf.get(row.map_name).choisie} / ${vetoOf.get(row.map_name).interdite}`, t("choisie / interdite")) : null), meter(row.victoires, teamColor(team)))))),
+      section(t("Derniers matchs"), more(t("Tous ses matchs"), to("matchs", null, { equipe: team, region: teams.get(team) && !/GC$|Gozen|Blaze|Gold|Nebula|Female|Brazil/.test(team) ? undefined : "gc" })), h("div", { class: "matches" }, last.map(matchCard)))) : h("div", { class: "wrap" }, bar, empty(t("Cette équipe n'a pas joué ce tournoi."))));
 }

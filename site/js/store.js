@@ -1,6 +1,7 @@
 // Les dashboards du visiteur : dans son navigateur, ou dans un lien.
 
 import { TYPES } from "./charts.js";
+import { t } from "./i18n.js";
 
 const KEY = "esports-data.dashboards";
 
@@ -15,7 +16,7 @@ export function put(board) {
   const boards = load();
   const index = boards.findIndex((known) => known.id === board.id);
   if (index < 0) boards.push(board); else boards[index] = board;
-  if (!save(boards)) throw new Error("Le navigateur refuse d'enregistrer : stockage plein ou désactivé.");
+  if (!save(boards)) throw new Error(t("Le navigateur refuse d'enregistrer : stockage plein ou désactivé."));
   return board;
 }
 export const remove = (id) => save(load().filter((board) => board.id !== id));
@@ -25,10 +26,10 @@ export const create = (titre, widgets = [], valeurs = {}) => put({ id: `m-${cryp
 function clean(boards) {
   const text = (value, size) => typeof value === "string" ? value.slice(0, size) : undefined;
   return (Array.isArray(boards) ? boards : []).filter((board) => board && typeof board === "object").map((board) => ({
-    id: text(board.id, 40), titre: text(board.titre, 120) || "Sans titre",
+    id: text(board.id, 40), titre: text(board.titre, 120) || t("Sans titre"),
     valeurs: Object.fromEntries(Object.entries(board.valeurs ?? {}).filter(([, value]) => ["string", "number"].includes(typeof value))),
     widgets: (Array.isArray(board.widgets) ? board.widgets : []).slice(0, 40).filter((widget) => typeof widget?.sql === "string").map((widget) => ({
-      titre: text(widget.titre, 120) || "Sans titre", sql: widget.sql.slice(0, 20000),
+      titre: text(widget.titre, 120) || t("Sans titre"), sql: widget.sql.slice(0, 20000),
       type: Object.hasOwn(TYPES, widget.type) ? widget.type : "table", note: text(widget.note, 300),
       x: text(widget.x, 120), y: text(widget.y, 120), serie: text(widget.serie, 120), unite: text(widget.unite, 12),
       largeur: [3, 4, 6, 12].includes(widget.largeur) ? widget.largeur : 6,

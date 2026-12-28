@@ -1,18 +1,19 @@
 // Les statistiques d'un joueur, calculées d'une seule façon partout sur le site.
 
+import { t } from "./i18n.js";
 import { quote } from "./parameters.js";
-import { params, region, where } from "./state.js";
+import { images, params, region, where } from "./state.js";
 
 export const METRICS = {
-  rating: { label: "Rating", title: "Rating du projet : 1,00 est le joueur moyen du circuit", digits: 2 },
-  acs: { label: "ACS", title: "Score de combat moyen par manche" },
-  kd: { label: "K/D", title: "Kills par mort", digits: 2 },
-  adr: { label: "ADR", title: "Dégâts moyens par manche" },
-  kast: { label: "KAST", title: "Manches avec kill, assistance, survie ou échange", unit: " %" },
-  hs: { label: "Têtes", title: "Tirs à la tête", unit: " %" },
-  fk: { label: "PK/100", long: "Premiers kills", title: "Premiers kills pour 100 manches" },
-  fd: { label: "PM/100", long: "Premières morts", title: "Premières morts pour 100 manches" },
-  clutchs: { label: "Clutchs", title: "Clutchs gagnés, au sens de Liquipedia" },
+  rating: { label: "Rating", title: t("Rating du projet : 1,00 est le joueur moyen du circuit"), digits: 2 },
+  acs: { label: "ACS", title: t("Score de combat moyen par manche") },
+  kd: { label: "K/D", title: t("Kills par mort"), digits: 2 },
+  adr: { label: "ADR", title: t("Dégâts moyens par manche") },
+  kast: { label: "KAST", title: t("Manches avec kill, assistance, survie ou échange"), unit: t(" %") },
+  hs: { label: t("Têtes"), title: t("Tirs à la tête"), unit: t(" %") },
+  fk: { label: t("PK/100"), long: t("Premiers kills"), title: t("Premiers kills pour 100 manches") },
+  fd: { label: t("PM/100"), long: t("Premières morts"), title: t("Premières morts pour 100 manches") },
+  clutchs: { label: t("Clutchs"), title: t("Clutchs gagnés, au sens de Liquipedia") },
 };
 
 const mean = (name, digits = 1) => `round(sum(${name} * rounds_played) / sum(rounds_played) FILTER (WHERE ${name} IS NOT NULL), ${digits})`;
@@ -20,6 +21,14 @@ export const RATES = `count(*) AS cartes, sum(rounds_played) AS manches, ${mean(
   ${mean("adr")} AS adr, ${mean("kast_pct")} AS kast, ${mean("headshot_pct")} AS hs,
   round(100 * sum(first_kills) / sum(rounds_played), 1) AS fk, round(100 * sum(first_deaths) / sum(rounds_played), 1) AS fd,
   round(100 * avg(won_map::INT), 1) AS victoires`;
+
+// Le rôle d'un joueur : celui de plus de la moitié de ses cartes, sinon il est polyvalent.
+export const ROLES = ["Duelliste", "Initiateur", "Contrôleur", "Sentinelle"];
+export const FLEX = "Polyvalent";
+export function roleSql() {
+  const share = (role) => `count(*) FILTER (WHERE agent IN (${Object.entries(images.agents).filter(([, agent]) => agent.role === role).map(([name]) => quote(name)).join(", ") || "''"}))`;
+  return `CASE WHEN count(agent) = 0 THEN NULL ${ROLES.map((role) => `WHEN 2 * ${share(role)} > count(agent) THEN ${quote(role)}`).join(" ")} ELSE ${quote(FLEX)} END`;
+}
 
 // Sans seuil demandé, un quart du plus gros volume : assez pour écarter les passages éclair.
 // `asked` filtre les feuilles, avant de compter ; `scope` précise la portée de `where`.
@@ -29,7 +38,7 @@ export function playersSql({ use = [], order = "rating", desc = true, limit = 10
   return `WITH feuilles AS (SELECT * FROM fct_player_map WHERE ${where({ use, sheet: true, ...scope })} AND ${asked}),
   clutchs AS (SELECT manche.clutch_player AS player, count(*) AS clutchs FROM fct_round AS manche
     JOIN feuilles ON feuilles.map_key = manche.map_key AND feuilles.player = manche.clutch_player GROUP BY 1),
-  lignes AS (SELECT player, arg_max(player_name, played_at) AS nom, arg_max(team, played_at) AS equipe, mode(agent) AS agent,
+  lignes AS (SELECT player, arg_max(player_name, played_at) AS nom, arg_max(team, played_at) AS equipe, mode(agent) AS agent, ${roleSql()} AS role,
     list_slice(list(DISTINCT agent), 1, 3) AS agents, ${RATES} FROM feuilles GROUP BY player)
   SELECT lignes.* EXCLUDE (agents), coalesce(clutchs, 0) AS clutchs${rank ? `, ${Object.keys(METRICS).map((name) => `percent_rank() OVER (ORDER BY ${name} ${name === "fd" ? "DESC" : ""}) AS p_${name}`).join(", ")}` : ""}
   FROM lignes LEFT JOIN clutchs USING (player)

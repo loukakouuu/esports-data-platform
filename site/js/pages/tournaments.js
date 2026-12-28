@@ -1,43 +1,52 @@
-// Les tournois : la liste par région, puis l'affiche.
+// Les tournois : la saison dans l'ordre, puis l'affiche.
 
 import { h, format } from "../dom.js";
+import { t } from "../i18n.js";
 import { quote } from "../parameters.js";
-import { images, keepUrl, params, REGIONS, season, setParams, shortName, teams as known, to, where } from "../state.js";
-import { METRICS, playersSql } from "../stats.js";
+import { keepUrl, params, season, setParams, shortName, teams as known, to, where } from "../state.js";
+import { METRICS, playersSql, roleSql } from "../stats.js";
 import { phases, podium, qualified, regionOf } from "../tournament.js";
-import { agentColor, agentIcon, crest, dataTable, day, empty, fact, listPage, longDay, MATCH, matchCard, meter, metricText, playerLink, records, section, splash, teamColor, teamLink } from "../ui.js";
+import { agentColor, agentIcon, CIRCUITS, crest, dataTable, day, empty, fact, listPage, longDay, MATCH, matchCard, meter, metricText, playerLink, records, section, splash, teamColor, teamLink } from "../ui.js";
 
-const LABELS = { international: "Internationaux", ...REGIONS, gc: "Game Changers" };
 const TINTS = { international: "#ff4655", americas: "#e76624", emea: "#7cc21a", pacific: "#1fa7c9", china: "#d9a441", gc: "#a45be0" };
 const MATCHES = `${MATCH}, page_title`;
 
 const INFO = `SELECT tournament_name, start_date, end_date, city, country, prize_pool_usd, team_count, setting FROM dim_tournament WHERE tournament_key IN (SELECT tournament_key FROM fct_series)`;
-const COUNTRIES = { "South Korea": "Corée du Sud", "United States": "États-Unis", Germany: "Allemagne", Chile: "Chili", "Great Britain": "Royaume-Uni", China: "Chine", Brazil: "Brésil", Europe: "En ligne, Europe", "Asia-Pacific": "En ligne, Asie-Pacifique", "North America": "En ligne, Amériques" };
+const COUNTRIES = { "South Korea": t("Corée du Sud"), "United States": t("États-Unis"), Germany: t("Allemagne"), Chile: t("Chili"), "Great Britain": t("Royaume-Uni"), China: t("Chine"), Brazil: t("Brésil"), Europe: t("En ligne, Europe"), "Asia-Pacific": t("En ligne, Asie-Pacifique"), "North America": t("En ligne, Amériques") };
 const place = (info) => [info?.city, COUNTRIES[info?.country] ?? info?.country].filter(Boolean).join(", ");
-const money = (value) => value ? `${format(value)} $` : null;
+const money = (value) => value ? t`${format(value)} $` : null;
 const span = (info) => `${day(info.start_date)} – ${day(info.end_date)}`;
 
 const grouped = (rows, key) => rows.reduce((map, row) => map.set(key(row), [...(map.get(key(row)) ?? []), row]), new Map());
 
+// Un rendez-vous mondial prend toute la largeur et montre son podium ; les ligues
+// régionales se suivent entre deux, dans l'ordre où elles ont commencé.
+function major(event) {
+  return h("a", { class: "tile event major", href: to("tournoi", event.name), style: `--c:${TINTS[event.region]}` }, splash(event.map),
+    h("div", { class: "stack", style: "gap:6px" }, h("h2", {}, shortName(event.name)), h("span", { class: "small" }, when(event)), h("span", { class: "small" }, details(event))),
+    h("ol", {}, event.winners.map((team, index) => h("li", { title: team }, crest(team, index ? 40 : 60), index ? null : h("span", {}, h("small", {}, t("Vainqueur")), h("strong", {}, team))))));
+}
+const when = (event) => event.info ? span(event.info) : day(event.end);
+const details = (event) => [place(event.info), money(event.info?.prize_pool_usd)].filter(Boolean).join(" · ");
+const league = (event) => h("a", { class: "tile event", href: to("tournoi", event.name), style: `--c:${TINTS[event.region]}` },
+  h("div", { class: "stack", style: "gap:4px" }, h("h3", {}, shortName(event.name)), h("span", { class: "small muted" }, when(event)), h("span", { class: "small muted" }, details(event))),
+  event.winners[0] ? h("div", { class: "row", style: "flex-wrap:nowrap" }, crest(event.winners[0], 48), h("span", { style: "min-width:0" }, h("small", { class: "muted", style: "display:block" }, t("Vainqueur")), h("strong", {}, event.winners[0])))
+    : h("div", { class: "stack", style: "gap:6px" }, h("small", { class: "muted" }, t("Qualifiés")), h("div", { class: "row", style: "gap:6px" }, event.through.map((team) => crest(team, 40)))));
+
 export async function tournamentList(page) {
   await listPage(page, {
-    title: "Tournois",
+    title: t("Tournois"), intro: t("La saison dans l'ordre. Les tournois internationaux sont en grand."),
     render: async () => {
-      const [infos, rows] = await Promise.all([records(INFO), records(`SELECT ${MATCHES} FROM fct_series WHERE season = ${season} ORDER BY played_at`)]);
+      const [infos, rows, maps] = await Promise.all([records(INFO), records(`SELECT ${MATCHES} FROM fct_series WHERE season = ${season} ORDER BY played_at`),
+        records(`SELECT tournament_name, mode(map_name) AS map_name FROM fct_map WHERE season = ${season} GROUP BY 1`)]);
       const info = new Map(infos.map((row) => [row.tournament_name, row]));
-      const events = [...grouped(rows, (row) => row.tournament_name)].map(([name, matches]) => {
+      const played = new Map(maps.map((row) => [row.tournament_name, row.map_name]));
+      const wanted = params.region === "gc" ? ["gc"] : params.region ? ["international", params.region] : Object.keys(CIRCUITS);
+      const events = [...grouped(rows, (row) => row.tournament_name)].filter(([name]) => wanted.includes(regionOf(name))).map(([name, matches]) => {
         const found = phases(matches);
-        return { name, region: regionOf(name), matches: matches.length, winners: podium(found), through: qualified(found), info: info.get(name), end: matches.at(-1).played_at };
-      }).sort((a, b) => b.end - a.end);
-      const wanted = params.region === "gc" ? ["gc"] : params.region ? ["international", params.region] : Object.keys(LABELS);
-      const card = (event) => h("a", { class: "tile event", href: to("tournoi", event.name), style: `--c:${TINTS[event.region]}` },
-        h("div", { class: "stack", style: "gap:4px" }, h("h3", {}, shortName(event.name)), h("span", { class: "small muted" }, event.info ? span(event.info) : day(event.end)), h("span", { class: "small muted" }, [place(event.info), money(event.info?.prize_pool_usd)].filter(Boolean).join(" · "))),
-        event.winners[0] ? h("div", { class: "row", style: "flex-wrap:nowrap" }, crest(event.winners[0], 48), h("span", { style: "min-width:0" }, h("small", { class: "muted", style: "display:block" }, "Vainqueur"), h("strong", {}, event.winners[0])))
-          : h("div", { class: "stack", style: "gap:6px" }, h("small", { class: "muted" }, "Qualifiés"), h("div", { class: "row", style: "gap:6px" }, event.through.map((team) => crest(team, 40)))));
-      return h("div", { class: "stack", style: "gap:32px" }, wanted.map((region) => {
-        const found = events.filter((event) => event.region === region);
-        return found.length ? section(LABELS[region], null, h("div", { class: "tiles", style: "--min:300px" }, found.map(card))) : null;
-      }));
+        return { name, region: regionOf(name), winners: podium(found), through: qualified(found), info: info.get(name), map: played.get(name), end: matches.at(-1).played_at };
+      });
+      return h("div", { class: "tiles", style: "--min:300px" }, events.map((event) => ["international", "gc"].includes(event.region) ? major(event) : league(event)));
     },
   });
 }
@@ -53,46 +62,54 @@ const tie = (match) => h("a", { class: "tie", href: to("match", match.series_key
 
 function roundName(side, index, upper) {
   const [size, left] = [side[index].length, side.length - 1 - index];
-  if (left === 0 && size === 1) return "Finale";
-  if (upper && left === 1 && size === 2 && side.at(-1).length === 1) return "Demi-finales";
-  if (upper && left === 2 && size === 4 && side.at(-1).length === 1) return "Quarts";
-  return `Tour ${index + 1}`;
+  if (left === 0 && size === 1) return t("Finale");
+  if (upper && left === 1 && size === 2 && side.at(-1).length === 1) return t("Demi-finales");
+  if (upper && left === 2 && size === 4 && side.at(-1).length === 1) return t("Quarts");
+  return t`Tour ${index + 1}`;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
+const tiesOf = (column) => [...column.querySelectorAll(".tie")];
 // Relier chaque match à celui d'où vient l'équipe qui l'a gagné.
-function link(side) {
+function link(tree) {
   const lines = document.createElementNS(SVG, "svg");
   lines.classList.add("links");
   lines.setAttribute("aria-hidden", "true");
-  side.prepend(lines);
+  tree.prepend(lines);
   new ResizeObserver(() => {
-    const origin = side.getBoundingClientRect();
+    const origin = tree.getBoundingClientRect();
     if (!origin.width) return;
-    lines.setAttribute("width", side.scrollWidth);
-    lines.setAttribute("height", side.scrollHeight);
-    const ties = [...side.querySelectorAll(".col:not(.apart)")].map((column) => [...column.querySelectorAll(".tie")]);
-    lines.replaceChildren(...ties.slice(1).flatMap((column, index) => column.flatMap((next) => [...next.children].flatMap((entrant) => {
+    lines.setAttribute("width", tree.scrollWidth);
+    lines.setAttribute("height", tree.scrollHeight);
+    const sides = [...tree.querySelectorAll(".rounds-of")].map((side) => [...side.querySelectorAll(".col:not(.apart)")].map(tiesOf));
+    const pairs = sides.flatMap((columns) => columns.slice(1).map((column, index) => [columns[index], column]));
+    // La grande finale reçoit le dernier match de chaque côté du tableau.
+    const grand = tree.querySelector(".grand");
+    if (grand) pairs.push([sides.flatMap((columns) => columns.at(-1)), tiesOf(grand)]);
+    lines.replaceChildren(...pairs.flatMap(([before, column]) => column.flatMap((next) => [...next.children].flatMap((entrant) => {
       const { team } = entrant.dataset;
-      const from = ties[index].find((tie) => tie.querySelector(".won")?.dataset.team === team);
+      const from = before.find((tie) => tie.querySelector(".won")?.dataset.team === team);
       if (!from) return [];
       const [a, b] = [from.getBoundingClientRect(), next.getBoundingClientRect()];
       const [x, y, u, v] = [a.right - origin.left, (a.top + a.bottom) / 2 - origin.top, b.left - origin.left, (b.top + b.bottom) / 2 - origin.top];
       const path = document.createElementNS(SVG, "path");
-      path.setAttribute("d", `M${x} ${y}H${(x + u) / 2}V${v}H${u}`);
+      path.setAttribute("d", `M${x} ${y}H${u - 14}V${v}H${u}`);
       path.dataset.team = team;
       return [path];
     }))));
-  }).observe(side);
-  return side;
+  }).observe(tree);
+  return tree;
 }
 
 function drawBracket(phase) {
-  const names = phase.sides.length === 3 ? ["Tableau haut", "Tableau médian", "Tableau bas"] : phase.sides.length === 2 ? ["Tableau haut", "Tableau bas"] : [null];
-  const box = h("div", { class: "bracket", tabindex: "0", role: "region", "aria-label": phase.title }, phase.sides.map((side, level) => h("div", { class: "side" }, names[level] ? h("h4", {}, names[level]) : null,
-    link(h("div", { class: "rounds-of" }, side.map((round, index) => h("div", { class: "col" }, h("small", {}, roundName(side, index, level === 0)), h("div", { class: "ties" }, round.map(tie)))),
-      level === 0 && phase.final ? h("div", { class: "col grand" }, h("small", {}, "Grande finale"), h("div", { class: "ties" }, tie(phase.final))) : null,
-      level === 0 && phase.third ? h("div", { class: "col apart" }, h("small", {}, "Troisième place"), h("div", { class: "ties" }, tie(phase.third))) : null)))));
+  const names = phase.sides.length === 3 ? [t("Tableau haut"), t("Tableau médian"), t("Tableau bas")] : phase.sides.length === 2 ? [t("Tableau haut"), t("Tableau bas")] : [null];
+  const column = (label, matches, kind = "") => h("div", { class: `col ${kind}` }, h("small", {}, label), h("div", { class: "ties" }, matches.map(tie)));
+  const title = (side, index, level) => phase.final && index === side.length - 1 ? (level ? t("Finale basse") : t("Finale haute")) : roundName(side, index, level === 0);
+  // La grande finale vient après les deux côtés, à mi-hauteur : elle les réunit.
+  const box = h("div", { class: "bracket", tabindex: "0", role: "region", "aria-label": phase.title }, link(h("div", { class: "tree" },
+    h("div", { class: "sides" }, phase.sides.map((side, level) => h("div", {}, names[level] ? h("h4", {}, names[level]) : null,
+      h("div", { class: "rounds-of" }, side.map((round, index) => column(title(side, index, level), round)), level === 0 && phase.third ? column(t("Troisième place"), [phase.third], "apart") : null)))),
+    phase.final ? column(t("Grande finale"), [phase.final], "grand") : null)));
   // Survoler une équipe suit son parcours dans le tableau.
   const light = (event) => {
     const team = event.target.closest?.("[data-team]")?.dataset.team;
@@ -105,22 +122,22 @@ function drawBracket(phase) {
 }
 
 const signed = (value) => h("span", { class: value > 0 ? "win" : value < 0 ? "loss" : "muted" }, value > 0 ? `+${value}` : String(value));
-const drawGroups = (phase) => h("div", { class: "tiles", style: `--min:${phase.tables.length === 4 ? 260 : 320}px` }, phase.tables.map((table) => h("div", { class: "card group" }, table.name ? h("h3", {}, table.name) : null,
-  h("table", {}, h("thead", {}, h("tr", {}, ["", "Équipe", "V-D", "Cartes", "+/-"].map((label, index) => h("th", { scope: "col", class: index > 1 ? "num" : null }, label)))),
+const drawGroups = (phase) => h("div", { class: "tiles", style: "--min:440px" }, phase.tables.map((table) => h("div", { class: "card group" }, table.name ? h("h3", {}, table.name) : null,
+  h("table", {}, h("thead", {}, h("tr", {}, ["", t("Équipe"), t("V-D"), t("Cartes"), "+/-"].map((label, index) => h("th", { scope: "col", class: index > 1 ? "num" : null }, label)))),
     h("tbody", {}, table.rows.map((line, index) => h("tr", {}, h("td", { class: "muted" }, String(index + 1)), h("td", {}, teamLink(line.team, 26)), h("td", { class: "num" }, `${line.won}-${line.lost}`), h("td", { class: "num muted" }, `${line.mapsWon}-${line.mapsLost}`), h("td", { class: "num" }, signed(line.mapsWon - line.mapsLost)))))))));
 
-const onlyScores = (matches) => matches[0].page_title.startsWith("GRID") ? h("p", { class: "note" }, "D'après GRID, qui nous donne les scores de la ligue chinoise mais pas ses feuilles de match : ni Rating ni agents ici.") : null;
+const onlyScores = (matches) => matches[0].page_title.startsWith("GRID") ? h("p", { class: "note" }, t("D'après GRID, qui nous donne les scores de la ligue chinoise mais pas ses feuilles de match : ni Rating ni agents ici.")) : null;
 
 const VIEWS = {
-  affiche: ["Affiche", async ({ found, name }) => [name === "VCT 2026: China Kickoff" ? h("p", { class: "note" }, "GRID n'a pas gardé un match du premier tour, FunPlus Phoenix contre TYLOO : il manque au tableau.") : null, ...[...found].reverse().map((phase) => section(phase.title, null, phase.kind === "bracket" ? drawBracket(phase) : drawGroups(phase)))]],
-  equipes: ["Équipes", async ({ name, winners, teams, matches }) => {
-    const rows = await records(`SELECT team, player, arg_max(player_name, played_at) AS nom, mode(agent) AS agent, count(*) AS cartes, round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating
+  affiche: [t("Affiche"), async ({ found, name }) => [name === "VCT 2026: China Kickoff" ? h("p", { class: "note" }, t("GRID n'a pas gardé un match du premier tour, FunPlus Phoenix contre TYLOO : il manque au tableau.")) : null, ...[...found].reverse().map((phase) => section(phase.title, null, phase.kind === "bracket" ? drawBracket(phase) : drawGroups(phase)))]],
+  equipes: [t("Équipes"), async ({ name, winners, teams, matches }) => {
+    const rows = await records(`SELECT team, player, arg_max(player_name, played_at) AS nom, mode(agent) AS agent, ${roleSql()} AS role, count(*) AS cartes, round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating
       FROM fct_player_map WHERE ${where({ competition: name, fiche: true })} AND team IS NOT NULL GROUP BY 1, 2 ORDER BY cartes DESC, rating DESC`);
     const order = (team) => { const at = winners.indexOf(team); return at < 0 ? 9 : at; };
     return [onlyScores(matches), h("div", { class: "tiles", style: "--min:300px" }, [...teams].map((team) => [team, rows.filter((line) => line.team === team)]).sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b)).map(([team, players]) => h("div", { class: "card stack", style: `gap:12px;border-top:3px solid ${teamColor(team)}` }, teamLink(team, 40),
-      !players.length ? null : h("ul", { class: "lines" }, players.map((line) => h("li", {}, playerLink(line.player, line.nom, line.agent, 28), h("b", { title: "Rating" }, metricText("rating", line.rating))))))))];
+      !players.length ? null : h("ul", { class: "lines" }, players.map((line) => h("li", {}, playerLink(line.player, line.nom, line.agent, 34, line.role), h("b", { title: "Rating" }, metricText("rating", line.rating))))))))];
   }],
-  stats: ["Statistiques", async ({ name, matches }) => {
+  stats: [t("Statistiques"), async ({ name, matches }) => {
     const scope = where({ competition: name, fiche: true });
     const [players, agents, maps] = await Promise.all([
       records(playersSql({ scope: { competition: name, fiche: true }, least: undefined, limit: 15 })),
@@ -129,21 +146,21 @@ const VIEWS = {
     ]);
     return [
       onlyScores(matches),
-      !players.length ? null : section("Meilleurs joueurs", h("span", { class: "muted small" }, "Au moins un quart des manches du plus présent"), dataTable(players, [
-        { label: "", num: true, cell: (_, index) => h("span", { class: "muted" }, String(index + 1)) }, { label: "Joueur", cell: (line) => playerLink(line.player, line.nom, line.agent, 32) }, { label: "Équipe", cell: (line) => line.equipe ? teamLink(line.equipe) : "" },
+      !players.length ? null : section(t("Meilleurs joueurs"), h("span", { class: "muted small" }, t("Au moins un quart des manches du plus présent")), dataTable(players, [
+        { label: "", num: true, cell: (_, index) => h("span", { class: "muted" }, String(index + 1)) }, { label: t("Joueur"), cell: (line) => playerLink(line.player, line.nom, line.agent, 34, line.role) }, { label: t("Équipe"), cell: (line) => line.equipe ? teamLink(line.equipe) : "" },
         ...Object.entries(METRICS).map(([key, metric]) => ({ label: metric.label, title: metric.title, num: true, cell: (line) => metricText(key, line[key], metric) })),
       ])),
       h("div", { class: "duo" },
-        !agents.length ? null : section("Agents les plus joués", null, h("ol", { class: "rank" }, agents.map((line, index) => h("li", {}, h("a", { href: to("joueurs", null, { agent: line.agent, competition: name }), style: `--w:${line.presence}%;--accent:${agentColor(line.agent)}` }, h("span", { class: "n" }, String(index + 1)), agentIcon(line.agent, 36), h("strong", {}, line.agent), h("span", { class: "v" }, `${format(line.presence)} %`)))))),
-        section("Cartes", null, h("div", { class: "tiles", style: "--min:180px" }, maps.map((line) => h("a", { class: "tile map", style: "min-height:140px", href: to("carte", line.map_name, { competition: name }) }, splash(line.map_name), h("h3", {}, line.map_name), h("span", { class: "small" }, `${line.cartes} fois, attaque ${format(line.attaque)} %`), meter(line.attaque, "var(--accent)")))))),
+        !agents.length ? null : section(t("Agents les plus joués"), null, h("ol", { class: "rank" }, agents.map((line, index) => h("li", {}, h("a", { href: to("joueurs", null, { agent: line.agent, competition: name }), style: `--w:${line.presence}%;--accent:${agentColor(line.agent)}` }, h("span", { class: "n" }, String(index + 1)), agentIcon(line.agent, 36), h("strong", {}, line.agent), h("span", { class: "v" }, t`${format(line.presence)} %`)))))),
+        section(t("Cartes"), null, h("div", { class: "tiles", style: "--min:180px" }, maps.map((line) => h("a", { class: "tile map", style: "min-height:140px", href: to("carte", line.map_name, { competition: name }) }, splash(line.map_name), h("h3", {}, line.map_name), h("span", { class: "small" }, t`${line.cartes} fois, attaque ${format(line.attaque)} %`), meter(line.attaque, "var(--accent)")))))),
     ];
   }],
-  matchs: ["Matchs", async ({ matches }) => [h("div", {}, [...grouped([...matches].reverse(), (match) => longDay(match.played_at))].flatMap(([date, found]) => [h("h3", { class: "day" }, date), h("div", { class: "matches" }, found.map(matchCard))]))]],
+  matchs: [t("Matchs"), async ({ matches }) => [h("div", {}, [...grouped([...matches].reverse(), (match) => longDay(match.played_at))].flatMap(([date, found]) => [h("h3", { class: "day" }, date), h("div", { class: "matches" }, found.map(matchCard))]))]],
 };
 
 export async function tournamentPage(page, name) {
   const [matches, [info]] = await Promise.all([records(`SELECT ${MATCHES} FROM fct_series WHERE tournament_name = ${quote(name)} ORDER BY played_at`), records(`${INFO} AND tournament_name = ${quote(name)}`)]);
-  if (!matches.length) return page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "Tournoi introuvable"), h("a", { href: to("tournois") }, "Voir tous les tournois")));
+  if (!matches.length) return page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, t("Tournoi introuvable")), h("a", { href: to("tournois") }, t("Voir tous les tournois"))));
   const found = phases(matches);
   const winners = podium(found);
   const through = qualified(found);
@@ -151,20 +168,20 @@ export async function tournamentPage(page, name) {
   const teams = new Set(matches.flatMap((match) => [match.side_1_team, match.side_2_team]));
   const context = { name, matches, found, winners, teams };
   const body = h("div", { class: "stack", style: "gap:36px" });
-  const tabs = h("div", { class: "tabs", role: "group", "aria-label": "Sections du tournoi" });
+  const tabs = h("div", { class: "tabs", role: "group", "aria-label": t("Sections du tournoi") });
   const choose = async (view) => {
     const current = Object.hasOwn(VIEWS, view ?? "") ? view : "affiche";
     tabs.replaceChildren(...Object.entries(VIEWS).map(([key, [label]]) => h("button", { type: "button", "aria-pressed": String(key === current), onclick: async () => { setParams({ ...params, vue: key === "affiche" ? undefined : key }); keepUrl(); await choose(key); } }, label)));
     body.replaceChildren(...(await VIEWS[current][1](context)).filter(Boolean));
   };
   const maps = await records(`SELECT map_name FROM fct_map WHERE tournament_name = ${quote(name)} AND map_name IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC LIMIT 1`);
-  const PLACES = ["Vainqueur", "Deuxième", "Troisième"];
+  const PLACES = [t("Vainqueur"), t("Deuxième"), t("Troisième")];
   const line = (team, label, size) => h("li", { style: `--c:${teamColor(team)}` }, h("a", { href: to("equipe", team) }, crest(team, size), h("span", { style: "min-width:0" }, h("small", {}, label), h("strong", {}, team))));
   await choose(params.vue);
   page.replaceChildren(
     h("section", { class: "hero", style: `--tint:${winners[0] ? teamColor(winners[0]) : TINTS[region]}` }, splash(maps[0]?.map_name ?? "Ascent", { loading: "eager" }), h("div", { class: "inner" },
-      h("div", { class: "lead" }, h("a", { class: "more", href: to("tournois") }, LABELS[region]), h("h1", {}, shortName(name)), h("p", {}, [info ? span(info) : null, place(info)].filter(Boolean).join(" · ")),
-        h("div", { class: "facts" }, info?.prize_pool_usd ? fact(money(info.prize_pool_usd), "dotation") : null, fact(String(info?.team_count ?? teams.size), "équipes"), fact(String(matches.length), "matchs"))),
-      winners.length ? h("ol", { class: "podium" }, winners.map((team, index) => line(team, PLACES[index], index ? 44 : 84))) : through.length ? h("ol", { class: "podium even" }, through.map((team) => line(team, "Qualifiée", 48))) : null)),
+      h("div", { class: "lead" }, h("a", { class: "more", href: to("tournois") }, CIRCUITS[region]), h("h1", {}, shortName(name)), h("p", {}, [info ? span(info) : null, place(info)].filter(Boolean).join(" · ")),
+        h("div", { class: "facts" }, info?.prize_pool_usd ? fact(money(info.prize_pool_usd), t("dotation")) : null, fact(String(info?.team_count ?? teams.size), t("équipes")), fact(String(matches.length), "matchs"))),
+      winners.length ? h("ol", { class: "podium" }, winners.map((team, index) => line(team, PLACES[index], index ? 44 : 84))) : through.length ? h("ol", { class: "podium even" }, through.map((team) => line(team, t("Qualifiée"), 48))) : null)),
     h("div", { class: "wrap" }, tabs, body));
 }

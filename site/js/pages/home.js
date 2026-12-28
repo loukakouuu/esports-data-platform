@@ -2,6 +2,7 @@
 
 import { format, h } from "../dom.js";
 import { GAMES } from "../games.js";
+import { t } from "../i18n.js";
 import { openSearch } from "../search.js";
 import { images, season, shortName, to, where } from "../state.js";
 import { phases, podium } from "../tournament.js";
@@ -12,15 +13,15 @@ import { agentColor, agentIcon, crest, day, empty, fact, MATCH, matchCard, meter
 export function picker(page, counts) {
   const [open, ...others] = Object.entries(GAMES);
   const soon = ([id, game]) => h("div", { class: "game soon", style: `--accent:${game.accent}` },
-    h("span", { class: "pill" }, "Bientôt"), h("strong", {}, game.nom),
-    counts?.[id] ? h("p", {}, `${format(counts[id])} tournois déjà collectés. Les matchs et les joueurs viendront ensuite.`) : null);
+    h("span", { class: "pill" }, t("Bientôt")), h("strong", {}, game.nom),
+    counts?.[id] ? h("p", {}, t`${format(counts[id])} tournois déjà collectés. Les matchs et les joueurs viendront ensuite.`) : null);
   page.replaceChildren(h("div", { class: "picker" },
-    h("div", {}, h("h1", {}, "Choisis ton jeu")),
+    h("div", {}, h("h1", {}, t("Choisis ton jeu"))),
     h("div", { class: "games" },
       h("a", { class: "game open", href: `#/${open[0]}`, style: `--accent:${open[1].accent}` },
         picture("maps/ascent.webp", { class: "bg", loading: "eager" }),
         h("span", { class: "cast" }, picture("portraits/omen.webp", { loading: "eager" }), picture("portraits/jett.webp", { loading: "eager" })),
-        h("strong", {}, open[1].nom), h("p", {}, open[1].resume), h("span", { class: "button primary" }, "Entrer")),
+        h("strong", {}, open[1].nom), h("p", {}, open[1].resume), h("span", { class: "button primary" }, t("Entrer"))),
       others.map(soon))));
 }
 
@@ -34,7 +35,7 @@ async function titles() {
 }
 
 function leaders(rows, metric) {
-  if (!rows.length) return empty("Aucun joueur sur cette période.");
+  if (!rows.length) return empty(t("Aucun joueur sur cette période."));
   const [first, ...rest] = rows;
   const shown = (row) => metricText(metric, row[metric], METRICS[metric]);
   const top = Math.max(...rows.map((row) => row[metric]));
@@ -42,15 +43,15 @@ function leaders(rows, metric) {
   return h("div", { class: "leaders" },
     h("a", { class: "first", href: to("joueur", first.player), style: `--c:${agentColor(first.agent)}` }, portrait ? picture(portrait) : null,
       h("b", {}, shown(first)), h("span", {}, METRICS[metric].title), h("strong", { style: "margin-top:14px" }, first.nom),
-      h("span", { class: "row", style: "margin-top:8px" }, crest(first.equipe, 26), first.equipe)),
+      h("span", { class: "row", style: "margin-top:8px" }, crest(first.equipe, 26), [first.equipe, first.role && t(first.role)].filter(Boolean).join(" · "))),
     h("ol", { class: "rank" }, rest.map((row, index) => h("li", {}, h("a", { href: to("joueur", row.player), style: `--w:${(100 * row[metric]) / top}%` },
-      h("span", { class: "n" }, String(index + 2)), agentIcon(row.agent, 36), h("span", { style: "min-width:0" }, h("strong", {}, row.nom), h("small", {}, row.equipe)), h("span", { class: "v" }, shown(row)))))));
+      h("span", { class: "n" }, String(index + 2)), agentIcon(row.agent, 36), h("span", { style: "min-width:0" }, h("strong", {}, row.nom), h("small", {}, [row.equipe, row.role && t(row.role)].filter(Boolean).join(" · "))), h("span", { class: "v" }, shown(row)))))));
 }
 
 export async function home(page) {
   const [volume, last, champions, maps, teams, agents] = await Promise.all([
     records(`SELECT count(*) AS cartes, sum(rounds_played) AS manches, count(DISTINCT series_key) AS matchs FROM fct_map WHERE ${where()}`),
-    records(`SELECT ${MATCH} FROM fct_series WHERE ${where()} ORDER BY played_at DESC LIMIT 9`),
+    records(`SELECT ${MATCH} FROM fct_series WHERE ${where()} ORDER BY played_at DESC LIMIT 3`),
     titles(),
     records(`SELECT map_name, count(*) AS cartes, round(100 * sum(side_1_atk_rounds + side_2_atk_rounds) / sum(rounds_played), 1) AS attaque FROM fct_map WHERE ${where()} AND map_name IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 6`),
     records(`WITH f AS (${teamMaps()})
@@ -71,19 +72,19 @@ export async function home(page) {
   page.replaceChildren(
     h("section", { class: "hero" }, splash(maps[0]?.map_name ?? "Ascent", { loading: "eager" }),
       h("div", { class: "inner" },
-        h("div", { class: "lead" }, h("h1", {}, `Saison ${season}`),
+        h("div", { class: "lead" }, h("h1", {}, t`Saison ${season}`),
           h("div", { class: "facts" }, fact(format(total.matchs), "matchs"), fact(format(total.cartes), "cartes"), fact(format(total.manches ?? 0), "manches")),
-          h("button", { type: "button", class: "bigsearch", onclick: () => openSearch() }, "Joueur, équipe, « neon haven »", h("kbd", {}, "Ctrl K")), regionPills(() => home(page))),
-        champions.length ? h("ol", { class: "rank", "aria-label": "Palmarès" }, champions.map((row) => h("li", {}, h("a", { href: to("tournoi", row.tournament_name), style: `--w:100%;--accent:${teamColor(row.vainqueur)};grid-template-columns:40px minmax(0,1fr) auto` }, crest(row.vainqueur, 40),
-          h("span", { style: "min-width:0" }, h("strong", {}, row.vainqueur ?? "Sans vainqueur"), h("small", {}, shortName(row.tournament_name))), h("small", {}, day(row.fin)))))) : null)),
+          h("button", { type: "button", class: "bigsearch", onclick: () => openSearch() }, t("Joueur, équipe, « neon haven »"), h("kbd", {}, "Ctrl K")), regionPills(() => home(page))),
+        champions.length ? h("ol", { class: "rank", "aria-label": t("Palmarès") }, champions.map((row) => h("li", {}, h("a", { href: to("tournoi", row.tournament_name), style: `--w:100%;--accent:${teamColor(row.vainqueur)};grid-template-columns:40px minmax(0,1fr) auto` }, crest(row.vainqueur, 40),
+          h("span", { style: "min-width:0" }, h("strong", {}, row.vainqueur ?? t("Sans vainqueur")), h("small", {}, shortName(row.tournament_name))), h("small", {}, day(row.fin)))))) : null)),
     h("div", { class: "wrap", style: "padding-top:12px" },
-      section("Derniers matchs", more("Tous les matchs", to("matchs")), last.length ? h("div", { class: "matches" }, last.map(matchCard)) : empty("Aucun match sur cette période.")),
-      section("Top joueurs", more("Tous les joueurs", to("joueurs")), h("div", { class: "stack" }, tabs, board)),
+      section(t("Derniers matchs"), more(t("Tous les matchs"), to("matchs")), last.length ? h("div", { class: "matches" }, last.map(matchCard)) : empty(t("Aucun match sur cette période."))),
+      section(t("Top joueurs"), more(t("Tous les joueurs"), to("joueurs")), h("div", { class: "stack" }, tabs, board)),
       h("div", { class: "duo" },
-        section("Meilleures équipes", more("Toutes", to("equipes")), h("ol", { class: "rank" }, teams.map((row, index) => h("li", {}, h("a", { href: to("equipe", row.team), style: `--w:${row.victoires}%;--accent:${teamColor(row.team)}` },
-          h("span", { class: "n" }, String(index + 1)), crest(row.team, 36), h("span", { style: "min-width:0" }, h("strong", {}, row.team), h("small", {}, `${row.cartes} cartes`)), h("span", { class: "v" }, `${format(row.victoires)} %`)))))),
-        section("Agents les plus joués", more("Tous", to("agents")), h("ol", { class: "rank" }, agents.map((row, index) => h("li", {}, h("a", { href: to("joueurs", null, { agent: row.agent }), style: `--w:${row.presence}%;--accent:${agentColor(row.agent)}` },
-          h("span", { class: "n" }, String(index + 1)), agentIcon(row.agent, 36), h("span", { style: "min-width:0" }, h("strong", {}, row.agent), h("small", {}, images.agents[row.agent]?.role ?? "")), h("span", { class: "v" }, `${format(row.presence)} %`))))))),
-      maps.length ? section("Cartes", more("Toutes", to("cartes")), h("div", { class: "tiles", style: "--min:200px" }, maps.map((row) => h("a", { class: "tile map", href: to("carte", row.map_name) }, splash(row.map_name), h("h3", {}, row.map_name),
-        h("span", { class: "small" }, `Attaque ${format(row.attaque)} % des manches`), meter(row.attaque, "var(--accent)"))))) : null));
+        section(t("Meilleures équipes"), more(t("Toutes"), to("equipes")), h("ol", { class: "rank" }, teams.map((row, index) => h("li", {}, h("a", { href: to("equipe", row.team), style: `--w:${row.victoires}%;--accent:${teamColor(row.team)}` },
+          h("span", { class: "n" }, String(index + 1)), crest(row.team, 36), h("span", { style: "min-width:0" }, h("strong", {}, row.team), h("small", {}, t`${row.cartes} cartes`)), h("span", { class: "v" }, t`${format(row.victoires)} %`)))))),
+        section(t("Agents les plus joués"), more(t("Tous"), to("agents")), h("ol", { class: "rank" }, agents.map((row, index) => h("li", {}, h("a", { href: to("joueurs", null, { agent: row.agent }), style: `--w:${row.presence}%;--accent:${agentColor(row.agent)}` },
+          h("span", { class: "n" }, String(index + 1)), agentIcon(row.agent, 36), h("span", { style: "min-width:0" }, h("strong", {}, row.agent), h("small", {}, t(images.agents[row.agent]?.role ?? ""))), h("span", { class: "v" }, t`${format(row.presence)} %`))))))),
+      maps.length ? section(t("Cartes"), more(t("Toutes"), to("cartes")), h("div", { class: "tiles", style: "--min:200px" }, maps.map((row) => h("a", { class: "tile map", href: to("carte", row.map_name) }, splash(row.map_name), h("h3", {}, row.map_name),
+        h("span", { class: "small" }, t`Attaque ${format(row.attaque)} % des manches`), meter(row.attaque, "var(--accent)"))))) : null));
 }

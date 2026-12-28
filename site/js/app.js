@@ -5,6 +5,7 @@ import { h } from "./dom.js";
 import { editor } from "./editor.js";
 import { explorer } from "./explorer.js";
 import { GAMES, PAGES } from "./games.js";
+import { lang, speak, t } from "./i18n.js";
 import { home, picker } from "./pages/home.js";
 import { matchList, matchPage } from "./pages/matches.js";
 import { mapPage } from "./pages/map.js";
@@ -19,7 +20,7 @@ const page = document.getElementById("page");
 const top = document.getElementById("top");
 const foot = document.getElementById("foot");
 // L'onglet du menu à allumer pour une fiche.
-const PARENTS = { match: "matchs", joueur: "joueurs", equipe: "equipes", tournoi: "tournois", carte: "cartes", partage: "labo" };
+const PARENTS = { match: "tournois", matchs: "tournois", joueur: "joueurs", equipe: "equipes", tournoi: "tournois", carte: "agents", cartes: "agents", armes: "agents", partage: "labo" };
 
 const VIEWS = {
   "": () => home(page), matchs: () => matchList(page), match: (id) => matchPage(page, id),
@@ -35,30 +36,34 @@ function header(current) {
   document.documentElement.style.setProperty("--accent", current === null ? "#ff4655" : game.accent);
   top.replaceChildren(h("a", { class: "brand", href: "#/" }, "Esports Data"),
     ...(current === null ? [] : [
-      h("a", { class: "gamechip", href: "#/", title: "Changer de jeu" }, h("i"), game.nom),
+      h("a", { class: "gamechip", href: "#/", title: t("Changer de jeu") }, h("i"), game.nom),
       h("nav", { "aria-label": "Pages" }, PAGES.map(([name, label]) => h("a", { href: to(name), "aria-current": name === current ? "page" : null }, label))),
-      h("button", { type: "button", class: "finder", onclick: () => openSearch() }, "Rechercher", h("kbd", {}, "Ctrl K")),
-    ]));
+      h("button", { type: "button", class: "finder", onclick: () => openSearch() }, t("Rechercher"), h("kbd", {}, "Ctrl K")),
+    ]),
+    h("div", { class: "lang", role: "group", "aria-label": t("Langue") }, ["fr", "en"].map((code) => h("button", { type: "button", lang: code, "aria-pressed": String(code === lang), onclick: () => speak(code) }, code.toUpperCase()))));
   top.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
 }
 
 function footer(found) {
   foot.replaceChildren(
-    h("p", {}, `Dernier match : ${found.last_match}. Tables exportées le ${found.exported_at}.${found.complete ? " Version locale complète, à ne pas publier." : ""}`),
-    h("p", {}, "Données : ", h("a", { href: "https://liquipedia.net/valorant" }, "Liquipedia"), ", ", h("a", { href: "https://creativecommons.org/licenses/by-sa/3.0/" }, "CC-BY-SA 3.0"), ", et Riot Games Open Access, servi par ", h("a", { href: "https://grid.gg/riot-open-access/" }, "GRID"), ". ", h("a", { href: "https://github.com/loukakouuu/esports-data-platform" }, "Code source"), ". ", h("a", { href: "#/credits" }, "Crédits des images"), "."),
+    h("p", {}, t`Dernier match : ${found.last_match}. Tables exportées le ${found.exported_at}.${found.complete ? t(" Version locale complète, à ne pas publier.") : ""}`),
+    h("p", {}, t("Données : "), h("a", { href: "https://liquipedia.net/valorant" }, "Liquipedia"), ", ", h("a", { href: "https://creativecommons.org/licenses/by-sa/3.0/" }, "CC-BY-SA 3.0"), t(", et Riot Games Open Access, servi par "), h("a", { href: "https://grid.gg/riot-open-access/" }, "GRID"), ". ", h("a", { href: "https://github.com/loukakouuu/esports-data-platform" }, t("Code source")), ". ", h("a", { href: "#/credits" }, t("Crédits des images")), "."),
     h("p", {}, "Esports Data was created under Riot Games' “Legal Jibber Jabber” policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project."));
 }
 
 function credits() {
   const files = new Map(Object.entries(images.teams).map(([team, logo]) => [logo.logo, { team, ...logo }]));
-  page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "Crédits des images"),
-    h("p", { class: "muted", style: "max-width:75ch" }, "Agents, cartes et armes : Riot Games. Logos : GRID et, à défaut, Wikimedia Commons. Ils restent les marques de leurs équipes et ne servent qu'à les désigner. Ils sont recadrés et réduits. Une équipe sans logo connu porte un blason à ses initiales, dessiné par le site."),
-    h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Équipe", "Provenance", "Auteur et licence"].map((title) => h("th", { scope: "col" }, title)))),
-      h("tbody", {}, [...files.values()].map((file) => h("tr", {}, h("td", {}, file.team), h("td", {}, file.licence ? h("a", { href: file.source }, "Wikimedia Commons") : file.source), h("td", {}, file.licence ? `${file.author}, ${file.licence}` : "Marque de l'équipe"))))))));
+  page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, t("Crédits des images")),
+    h("p", { class: "muted", style: "max-width:75ch" }, t("Agents, cartes et armes : Riot Games. Logos : GRID et, à défaut, Wikimedia Commons. Ils restent les marques de leurs équipes et ne servent qu'à les désigner. Ils sont recadrés et réduits. Une équipe sans logo connu porte un blason à ses initiales, dessiné par le site.")),
+    h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, [t("Équipe"), t("Provenance"), t("Auteur et licence")].map((title) => h("th", { scope: "col" }, title)))),
+      h("tbody", {}, [...files.values()].map((file) => h("tr", {}, h("td", {}, file.team), h("td", {}, file.licence ? h("a", { href: file.source }, "Wikimedia Commons") : file.source), h("td", {}, file.licence ? `${file.author}, ${file.licence}` : t("Marque de l'équipe")))))))));
 }
 
 // Les adresses de la première version du site mènent toujours quelque part.
 const MOVED = { dashboards: "labo", explorer: "labo/tables", requete: "labo/sql", partage: "partage" };
+
+document.documentElement.lang = lang;
+document.querySelector(".skip").textContent = t("Aller au contenu");
 
 const ready = open().then(() => setContext({ season, images, teams }));
 ready.catch(() => {});
@@ -77,7 +82,7 @@ async function route() {
   setParams(query);
   if (!parts[0]) {
     header(null);
-    document.title = "Esports Data : choisis ton jeu";
+    document.title = t("Esports Data : choisis ton jeu");
     picker(page);
     const [, found] = await readManifest();
     if (mine !== turn) return;
@@ -90,15 +95,15 @@ async function route() {
   header(current);
   document.title = `${parts[2] && !name.startsWith("match") && !["labo", "partage"].includes(name) ? parts[2] : (PAGES.find(([id]) => id === current)?.[1] ?? "Valorant")} — Esports Data Valorant`;
   try {
-    if (!manifest?.tables || !season) page.replaceChildren(h("div", { class: "wrap" }, h("p", { class: "state" }, "Chargement de la base dans le navigateur…")));
+    if (!manifest?.tables || !season) page.replaceChildren(h("div", { class: "wrap" }, h("p", { class: "state" }, t("Chargement de la base dans le navigateur…"))));
     await ready;
     if (mine !== turn) return;
     footer(manifest);
     if (parts[0] === "credits") return credits();
-    if (parts[0] !== "valorant" || !Object.hasOwn(VIEWS, name)) { page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "Page introuvable"), h("a", { href: "#/valorant" }, "Aller à l'accueil Valorant"))); return; }
+    if (parts[0] !== "valorant" || !Object.hasOwn(VIEWS, name)) { page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, t("Page introuvable")), h("a", { href: "#/valorant" }, t("Aller à l'accueil Valorant")))); return; }
     await VIEWS[name](parts[2]);
   } catch (error) {
-    page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "La page n'a pas pu s'afficher"), h("p", { class: "error" }, error.message), h("p", { class: "muted" }, "Vérifie la connexion, puis recharge la page. Le moteur se télécharge au premier passage, depuis jsDelivr.")));
+    page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, t("La page n'a pas pu s'afficher")), h("p", { class: "error" }, error.message), h("p", { class: "muted" }, t("Vérifie la connexion, puis recharge la page. Le moteur se télécharge au premier passage, depuis jsDelivr."))));
   }
 }
 

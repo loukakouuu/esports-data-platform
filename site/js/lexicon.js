@@ -2,6 +2,7 @@
 
 import { SERIES, SHEETS, WEAPONS } from "./conditions.js";
 import { records } from "./db.js";
+import { t } from "./i18n.js";
 import { images, params, REGIONS, shortName, teams, to } from "./state.js";
 import { fold, understand } from "./words.js";
 
@@ -20,13 +21,13 @@ async function build() {
   return [
     ...sides.map((row) => ({ ...team(row.team), href: () => to("equipe", row.team) })),
     ...players.map((row) => ({ kind: "joueur", value: row.player, name: row.nom, also: [row.player], note: row.equipe, agent: row.agent, href: () => to("joueur", row.player) })),
-    ...Object.entries(images.agents).map(([name, agent]) => ({ kind: "agent", value: name, name, note: agent.role, agent: name, href: () => to("joueurs", null, { agent: name }) })),
-    ...Object.entries(images.maps).map(([name, map]) => ({ kind: "carte", value: name, name, note: "Carte", image: map.splash, href: () => to("carte", name) })),
-    ...events.map((row) => ({ kind: "tournoi", value: row.tournament_name, name: shortName(row.tournament_name), also: [row.tournament_name], note: `${row.matchs} matchs`, href: () => to("tournoi", row.tournament_name) })),
-    ...Object.entries(images.weapons).map(([value, weapon]) => ({ kind: "arme", value, name: weapon.name, note: weapon.category, image: weapon.icon, gun: true, href: () => to("armes", null, { recherche: weapon.name }) })),
-    ...Object.entries(REGIONS).map(([value, name]) => ({ kind: "region", value, name, also: value === "china" ? ["Chine", "CN"] : value === "americas" ? ["America", "Amérique", "NA"] : [], note: "Région", href: () => to("equipes", null, { region: value }) })),
-    ...[...new Set(Object.values(images.agents).map((agent) => agent.role))].map((name) => ({ kind: "role", value: name, name, note: "Rôle", href: () => to("joueurs", null, { role: name }) })),
-    ...[...new Set(Object.values(images.weapons).map((weapon) => weapon.category))].map((name) => ({ kind: "categorie", value: name, name, note: "Catégorie d'arme", href: () => to("armes", null, { categorie: name }) })),
+    ...Object.entries(images.agents).map(([name, agent]) => ({ kind: "agent", value: name, name, note: t(agent.role), agent: name, href: () => to("joueurs", null, { agent: name }) })),
+    ...Object.entries(images.maps).map(([name, map]) => ({ kind: "carte", value: name, name, note: t("Carte"), image: map.splash, href: () => to("carte", name) })),
+    ...events.map((row) => ({ kind: "tournoi", value: row.tournament_name, name: shortName(row.tournament_name), also: [row.tournament_name], note: t`${row.matchs} matchs`, href: () => to("tournoi", row.tournament_name) })),
+    ...Object.entries(images.weapons).map(([value, weapon]) => ({ kind: "arme", value, name: weapon.name, note: t(weapon.category), image: weapon.icon, gun: true, href: () => to("armes", null, { recherche: weapon.name }) })),
+    ...Object.entries(REGIONS).map(([value, name]) => ({ kind: "region", value, name, also: value === "china" ? [t("Chine"), "CN"] : value === "americas" ? ["America", "Amérique", "NA"] : [], note: t("Région"), href: () => to("equipes", null, { region: value }) })),
+    ...[...new Set(Object.values(images.agents).map((agent) => agent.role))].map((name) => ({ kind: "role", value: name, name: t(name), also: [name], note: t("Rôle"), href: () => to("joueurs", null, { role: name }) })),
+    ...[...new Set(Object.values(images.weapons).map((weapon) => weapon.category))].map((name) => ({ kind: "categorie", value: name, name: t(name), also: [name], note: t("Catégorie d'arme"), href: () => to("armes", null, { categorie: name }) })),
     // Chez GRID, un joueur n'est connu que par son pseudo. `hidden` : déjà listé plus haut.
     ...grid.map((row) => ({ kind: "grid", value: row.player_name, name: row.player_name, note: row.last_team, agent: row.main_agent, hidden: known.has(fold(row.player_name)), href: () => to("armes", null, { recherche: row.player_name }) })),
     ...[...teams.keys()].filter((name) => !sides.some((row) => row.team === name)).map((name) => ({ ...team(name), href: () => to("armes", null, { recherche: name }) })),

@@ -3,6 +3,7 @@
 import { draw, TYPES } from "./charts.js";
 import { manifest, query } from "./db.js";
 import { ask, download, format, h, toCsv } from "./dom.js";
+import { t } from "./i18n.js";
 import { laboTabs } from "./labo.js";
 import { bind, PARAMETERS, parametersIn } from "./parameters.js";
 import { EXAMPLES } from "./presets.js";
@@ -21,10 +22,10 @@ export async function editor(page, parameters) {
 
   const values = { ...(board?.valeurs ?? {}) };
   let result = null;
-  const area = h("textarea", { class: "sql", spellcheck: "false", autocapitalize: "off", "aria-label": "Requête SQL", value: draft.sql, oninput: () => { draft.sql = area.value; }, onkeydown: (event) => {
+  const area = h("textarea", { class: "sql", spellcheck: "false", autocapitalize: "off", "aria-label": t("Requête SQL"), value: draft.sql, oninput: () => { draft.sql = area.value; }, onkeydown: (event) => {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); }
   } });
-  const status = h("p", { class: "muted small", role: "status" }, "Ctrl + Entrée pour exécuter.");
+  const status = h("p", { class: "muted small", role: "status" }, t("Ctrl + Entrée pour exécuter."));
   const output = h("div", {});
   const controls = h("div", { class: "row" });
   const act = h("div", { class: "row" });
@@ -42,18 +43,18 @@ export async function editor(page, parameters) {
 
   async function run() {
     draft.sql = area.value;
-    status.textContent = "Exécution…";
+    status.textContent = t("Exécution…");
     try {
       const sql = bind(draft.sql, values);
       result = await query(sql);
       const named = parametersIn(draft.sql);
-      status.textContent = `${format(result.rows.length)} ligne(s), ${format(Math.round(result.elapsed))} ms.` + (result.rows.length > 500 ? " Les 500 premières sont affichées, le CSV les contient toutes." : "")
-        + (named.length ? ` Filtres du dashboard : ${named.map((name) => `$${name} = ${values[name] ?? PARAMETERS[name].value ?? "tout"}`).join(", ")}.` : "");
+      status.textContent = t`${format(result.rows.length)} ligne(s), ${format(Math.round(result.elapsed))} ms.` + (result.rows.length > 500 ? t(" Les 500 premières sont affichées, le CSV les contient toutes.") : "")
+        + (named.length ? t` Filtres du dashboard : ${named.map((name) => `$${name} = ${values[name] ?? PARAMETERS[name].value ?? t("tout")}`).join(", ")}.` : "");
       choices();
       paint();
     } catch (error) {
       result = null;
-      status.textContent = "La requête n'a pas abouti.";
+      status.textContent = t("La requête n'a pas abouti.");
       controls.replaceChildren();
       output.replaceChildren(h("p", { class: "error" }, error.message));
     }
@@ -74,12 +75,12 @@ export async function editor(page, parameters) {
     const all = names.map((name) => [name, name]);
     const measure = numbers.map((name) => [name, name]);
     const drawn = !["table", "stat"].includes(draft.type);
-    const third = { line: "Série", column: "Série", scatter: "Nom des points", heatmap: "Lignes" }[draft.type];
-    controls.replaceChildren(...[select("Affichage", "type", Object.entries(TYPES)),
-      drawn ? select(draft.type === "bar" ? "Libellé" : "Axe X", "x", draft.type === "scatter" ? measure : all) : null,
-      draft.type !== "table" ? select(drawn ? "Mesure" : "Colonne", "y", draft.type === "stat" ? all : measure) : null,
-      third ? select(third, "serie", [["", "aucune"], ...all]) : null,
-      draft.type !== "table" ? h("label", { class: "field" }, "Unité", h("input", { type: "text", size: "4", maxlength: "12", value: draft.unite ?? "", onchange: (event) => { draft.unite = event.target.value; paint(); } })) : null].filter(Boolean));
+    const third = { line: t("Série"), column: t("Série"), scatter: t("Nom des points"), heatmap: t("Lignes") }[draft.type];
+    controls.replaceChildren(...[select(t("Affichage"), "type", Object.entries(TYPES)),
+      drawn ? select(draft.type === "bar" ? t("Libellé") : t("Axe X"), "x", draft.type === "scatter" ? measure : all) : null,
+      draft.type !== "table" ? select(drawn ? t("Mesure") : t("Colonne"), "y", draft.type === "stat" ? all : measure) : null,
+      third ? select(third, "serie", [["", t("aucune")], ...all]) : null,
+      draft.type !== "table" ? h("label", { class: "field" }, t("Unité"), h("input", { type: "text", size: "4", maxlength: "12", value: draft.unite ?? "", onchange: (event) => { draft.unite = event.target.value; paint(); } })) : null].filter(Boolean));
   }
   function paint() { draw(output, result, draft); }
 
@@ -90,33 +91,33 @@ export async function editor(page, parameters) {
         current.widgets[editing.position] = { ...current.widgets[editing.position], ...draft, serie: draft.serie };
         store.put(current);
         location.hash = to("labo", current.id);
-      } }, "Enregistrer le graphique")
-      : h("button", { type: "button", class: "primary", disabled: !result, onclick: add }, "Ajouter à un dashboard");
+      } }, t("Enregistrer le graphique"))
+      : h("button", { type: "button", class: "primary", disabled: !result, onclick: add }, t("Ajouter à un dashboard"));
     act.replaceChildren(...[keep,
-      h("button", { type: "button", disabled: !result, onclick: () => download("resultat.csv", toCsv(result), "text/csv") }, "Télécharger en CSV"),
-      editing ? h("a", { class: "button", href: to("labo", editing.board.id) }, "Annuler") : null].filter(Boolean));
+      h("button", { type: "button", disabled: !result, onclick: () => download("resultat.csv", toCsv(result), "text/csv") }, t("Télécharger en CSV")),
+      editing ? h("a", { class: "button", href: to("labo", editing.board.id) }, t("Annuler")) : null].filter(Boolean));
   }
 
   async function add() {
     const boards = store.load();
-    const answer = await ask("Ajouter à un dashboard", [
-      { name: "titre", label: "Titre du graphique", value: draft.titre ?? "" },
-      { name: "cible", label: "Dashboard", options: [...boards.map((known) => [known.id, known.titre]), ["", "Nouveau dashboard"]] },
-    ], "Ajouter");
+    const answer = await ask(t("Ajouter à un dashboard"), [
+      { name: "titre", label: t("Titre du graphique"), value: draft.titre ?? "" },
+      { name: "cible", label: "Dashboard", options: [...boards.map((known) => [known.id, known.titre]), ["", t("Nouveau dashboard")]] },
+    ], t("Ajouter"));
     if (!answer) return;
-    const target = store.get(answer.cible) ?? store.create("Mon dashboard");
+    const target = store.get(answer.cible) ?? store.create(t("Mon dashboard"));
     target.widgets.push({ ...draft, titre: answer.titre, largeur: draft.type === "stat" ? 3 : 6 });
     store.put(target);
     location.hash = to("labo", target.id);
   }
 
   page.replaceChildren(h("div", { class: "wrap" }, laboTabs("sql"),
-    h("section", { class: "stack" }, h("h1", {}, editing ? `Modifier « ${draft.titre} »` : "Requêter en SQL"),
-      h("div", { class: "chips" }, h("span", { class: "muted small", style: "align-self:center" }, "Exemples"), EXAMPLES.map((example) => h("button", { type: "button", class: "chip", onclick: () => show(example) }, example.titre))),
+    h("section", { class: "stack" }, h("h1", {}, editing ? t`Modifier « ${draft.titre} »` : t("Requêter en SQL")),
+      h("div", { class: "chips" }, h("span", { class: "muted small", style: "align-self:center" }, t("Exemples")), EXAMPLES.map((example) => h("button", { type: "button", class: "chip", onclick: () => show(example) }, example.titre))),
       area,
-      h("div", { class: "row between" }, h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: run }, "Exécuter"), status), act),
-      h("details", { class: "card" }, h("summary", { style: "cursor:pointer;font-weight:500" }, "Tables, colonnes et filtres : un clic les insère dans la requête"),
-        h("div", { class: "schema", style: "margin-top:12px" }, h("details", { open: true }, h("summary", {}, "Filtres de dashboard"), Object.entries(PARAMETERS).map(([name, parameter]) => h("button", { type: "button", title: parameter.label, onclick: () => insert(`$${name}`) }, `$${name}`))),
+      h("div", { class: "row between" }, h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: run }, t("Exécuter")), status), act),
+      h("details", { class: "card" }, h("summary", { style: "cursor:pointer;font-weight:500" }, t("Tables, colonnes et filtres : un clic les insère dans la requête")),
+        h("div", { class: "schema", style: "margin-top:12px" }, h("details", { open: true }, h("summary", {}, t("Filtres de dashboard")), Object.entries(PARAMETERS).map(([name, parameter]) => h("button", { type: "button", title: parameter.label, onclick: () => insert(`$${name}`) }, `$${name}`))),
           manifest.tables.map((table) => h("details", {}, h("summary", { title: table.description }, table.name), table.columns.map((column) => h("button", { type: "button", title: column.note ?? column.type, onclick: () => insert(column.name) }, column.name)))))),
       h("div", { class: "card stack" }, controls, output))));
   actions();

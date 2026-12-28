@@ -1,13 +1,17 @@
 // Le code du site qui ne dépend pas d'un navigateur. Lancer : node --test tests/site/site.test.mjs
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { toCsv } from "../../site/js/dom.js";
+import { COLUMNS, ENGLISH } from "../../site/js/en.js";
 import { bind, parametersIn } from "../../site/js/parameters.js";
 import { setContext, setParams, to, where } from "../../site/js/state.js";
+import { ROLES, roleSql } from "../../site/js/stats.js";
 import { decode, encode } from "../../site/js/store.js";
 import { phases, podium, qualified } from "../../site/js/tournament.js";
 import { find, fold, typos, understand } from "../../site/js/words.js";
+import { files, read, texts } from "./texts.mjs";
 
 test("une valeur de filtre reste une chaîne SQL", () => {
   assert.equal(bind("x = $joueur", { joueur: "a' OR '1'='1" }), "x = 'a'' OR ''1''=''1'");
@@ -121,4 +125,32 @@ test("un tournoi venu de GRID se lit par ses phases, sans numéro de tour", () =
   assert.deepEqual(podium(found), ["B", "A", "C"]);
   const [pool] = phases([{ ...match("x", "A", "B", [2, 0]), page_title: "GRID Group Omega #0001" }]);
   assert.equal(pool.tables[0].name, "Groupe Omega");
+});
+
+const catalogue = JSON.parse(readFileSync(new URL("../../site/img/valorant/index.json", import.meta.url), "utf8"));
+const written = files.filter((name) => !["en.js", "i18n.js"].includes(name)).flatMap((name) => read(name).map((text) => ({ ...text, name })));
+
+test("chaque texte du site a sa traduction anglaise", () => {
+  assert.deepEqual(texts('t("Été") + h(`a ${t`b ${c}`}`)').map((text) => [text.key, text.spoken]), [["Été", true], ["b {0}", true], ["a {0}", false]]);
+  const direct = written.filter((text) => text.spoken && /[a-zà-ÿ]{3}/i.test(text.key));
+  assert.ok(direct.length > 300);
+  // Un texte accentué ne s'affiche jamais sans passer par la traduction.
+  const NAMES = ["Leviatán", "KRÜ Esports", "Amérique", "Contrôleur"];
+  const forgotten = written.filter((text) => /[à-ÿÀ-Ý«]/.test(text.key) && !NAMES.includes(text.key) && !text.key.includes("SELECT") && !Object.hasOwn(ENGLISH, text.key));
+  assert.deepEqual(forgotten.map((text) => `${text.name} : ${text.key}`), []);
+  const silent = written.filter((text) => /[à-ÿÀ-Ý«]/.test(text.key) && !NAMES.includes(text.key) && !text.key.includes("SELECT") && !text.spoken);
+  assert.deepEqual(silent.map((text) => `${text.name} : ${text.key}`), []);
+});
+
+test("la traduction garde les valeurs, et rien n'y traîne", () => {
+  const holes = (text) => [...text.matchAll(/\{\d\}/g)].map(([hole]) => hole).sort();
+  for (const [french, english] of Object.entries(ENGLISH)) assert.deepEqual(holes(french), holes(english), french);
+  const used = new Set([...written.map((text) => text.key), ...Object.keys(COLUMNS), ...Object.values(catalogue.agents).map((agent) => agent.role), ...Object.values(catalogue.weapons).map((weapon) => weapon.category)]);
+  assert.deepEqual(Object.keys(ENGLISH).filter((key) => !used.has(key)), []);
+});
+
+test("le rôle d'un joueur se lit dans ses agents", () => {
+  setContext({ season: 2026, images: catalogue });
+  assert.match(roleSql(), /THEN 'Duelliste'.*THEN 'Sentinelle' ELSE 'Polyvalent' END$/);
+  assert.deepEqual([...new Set(Object.values(catalogue.agents).map((agent) => agent.role))].filter((role) => !ROLES.includes(role)), []);
 });

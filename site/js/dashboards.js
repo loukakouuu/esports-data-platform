@@ -3,6 +3,7 @@
 import { draw } from "./charts.js";
 import { query } from "./db.js";
 import { ask, h, resultTable } from "./dom.js";
+import { t } from "./i18n.js";
 import { bind, PARAMETERS, parametersIn } from "./parameters.js";
 import { DASHBOARDS } from "./presets.js";
 import { laboTabs } from "./labo.js";
@@ -29,7 +30,7 @@ async function filters(board, values, changed) {
       const list = h("datalist", { id: `list-${name}` }, known.map((value) => h("option", { value })));
       const input = h("input", { type: "text", list: list.id, value: values[name] ?? "", onchange: () => {
         const found = known.find((value) => value.toLowerCase() === input.value.trim().toLowerCase());
-        input.setCustomValidity(found || !input.value ? "" : "Aucun joueur de ce nom.");
+        input.setCustomValidity(found || !input.value ? "" : t("Aucun joueur de ce nom."));
         input.reportValidity();
         if (found) { input.value = found; set(found); }
       } });
@@ -45,7 +46,7 @@ function widgetCard(widget, tools) {
   let result = null;
   let raw = false;
   const toggle = widget.type === "table" || widget.type === "stat" ? null
-    : h("button", { type: "button", class: "ghost", onclick: () => { raw = !raw; toggle.textContent = raw ? "Graphique" : "Tableau"; paint(); } }, "Tableau");
+    : h("button", { type: "button", class: "ghost", onclick: () => { raw = !raw; toggle.textContent = raw ? t("Graphique") : t("Tableau"); paint(); } }, t("Tableau"));
   function paint() {
     if (!result) return;
     if (raw) { body.observer?.disconnect(); body.replaceChildren(resultTable(result)); } else draw(body, result, widget);
@@ -90,60 +91,60 @@ export async function dashboards(page, id, shared) {
   const change = (edit) => { const current = store.get(board.id); edit(current); store.put(current); dashboards(page, board.id); };
 
   const cards = board.widgets.map((widget, index) => widgetCard(widget, origin === "visiteur" ? h("div", { class: "tools" },
-    h("a", { class: "button small", href: to("labo", "sql", { dashboard: board.id, graphique: index }) }, "Modifier"),
-    h("button", { type: "button", disabled: index === 0, onclick: () => change((current) => current.widgets.splice(index - 1, 0, ...current.widgets.splice(index, 1))) }, "Avancer"),
-    h("button", { type: "button", disabled: index === board.widgets.length - 1, onclick: () => change((current) => current.widgets.splice(index + 1, 0, ...current.widgets.splice(index, 1))) }, "Reculer"),
-    h("button", { type: "button", onclick: () => change((current) => { const sizes = [3, 6, 12]; current.widgets[index].largeur = sizes[(sizes.indexOf(current.widgets[index].largeur) + 1) % 3]; }) }, "Largeur"),
+    h("a", { class: "button small", href: to("labo", "sql", { dashboard: board.id, graphique: index }) }, t("Modifier")),
+    h("button", { type: "button", disabled: index === 0, onclick: () => change((current) => current.widgets.splice(index - 1, 0, ...current.widgets.splice(index, 1))) }, t("Avancer")),
+    h("button", { type: "button", disabled: index === board.widgets.length - 1, onclick: () => change((current) => current.widgets.splice(index + 1, 0, ...current.widgets.splice(index, 1))) }, t("Reculer")),
+    h("button", { type: "button", onclick: () => change((current) => { const sizes = [3, 6, 12]; current.widgets[index].largeur = sizes[(sizes.indexOf(current.widgets[index].largeur) + 1) % 3]; }) }, t("Largeur")),
     h("button", { type: "button", onclick: async () => {
-      if (await ask("Retirer ce graphique ?", [{ text: `« ${widget.titre} » sera retiré de ce dashboard.` }], "Retirer")) change((current) => current.widgets.splice(index, 1));
-    } }, "Retirer")) : null));
+      if (await ask(t("Retirer ce graphique ?"), [{ text: t`« ${widget.titre} » sera retiré de ce dashboard.` }], t("Retirer"))) change((current) => current.widgets.splice(index, 1));
+    } }, t("Retirer"))) : null));
   const refresh = () => Promise.all(cards.map((card) => card.refresh(values)));
 
-  const copy = () => open(store.create(origin === "site" ? `${board.titre} (copie)` : board.titre, structuredClone(board.widgets), { ...values }).id);
+  const copy = () => open(store.create(origin === "site" ? t`${board.titre} (copie)` : board.titre, structuredClone(board.widgets), { ...values }).id);
   const share = async (event) => {
     const button = event.currentTarget;
     const link = `${location.origin}${location.pathname}#/valorant/partage/${await store.encode({ titre: board.titre, widgets: board.widgets, valeurs: values })}`;
     try {
       await navigator.clipboard.writeText(link);
-      button.textContent = "Lien copié";
-      setTimeout(() => { button.textContent = "Partager"; }, 2000);
-    } catch { await ask("Copier ce lien", [{ name: "lien", label: "Lien", value: link }], "Fermer"); }
+      button.textContent = t("Lien copié");
+      setTimeout(() => { button.textContent = t("Partager"); }, 2000);
+    } catch { await ask(t("Copier ce lien"), [{ name: "lien", label: t("Lien"), value: link }], t("Fermer")); }
   };
   const buttons = [
-    h("button", { type: "button", onclick: share }, "Partager"),
-    origin === "visiteur" ? h("a", { class: "button", href: to("labo", "sql") }, "Ajouter un graphique") : h("button", { type: "button", class: "primary", onclick: copy }, origin === "lien" ? "Enregistrer chez moi" : "Copier et modifier"),
+    h("button", { type: "button", onclick: share }, t("Partager")),
+    origin === "visiteur" ? h("a", { class: "button", href: to("labo", "sql") }, t("Ajouter un graphique")) : h("button", { type: "button", class: "primary", onclick: copy }, origin === "lien" ? t("Enregistrer chez moi") : t("Copier et modifier")),
     origin === "visiteur" ? h("button", { type: "button", onclick: async () => {
-      const answer = await ask("Renommer le dashboard", [{ name: "titre", label: "Titre", value: board.titre }], "Renommer");
+      const answer = await ask(t("Renommer le dashboard"), [{ name: "titre", label: t("Titre"), value: board.titre }], t("Renommer"));
       if (answer) change((current) => { current.titre = answer.titre; });
-    } }, "Renommer") : null,
+    } }, t("Renommer")) : null,
     origin === "visiteur" ? h("button", { type: "button", onclick: async () => {
-      if (await ask("Supprimer ce dashboard ?", [{ text: `« ${board.titre} » sera supprimé de ce navigateur, sans retour possible.` }], "Supprimer")) { store.remove(board.id); open(null); }
-    } }, "Supprimer") : null,
+      if (await ask(t("Supprimer ce dashboard ?"), [{ text: t`« ${board.titre} » sera supprimé de ce navigateur, sans retour possible.` }], t("Supprimer"))) { store.remove(board.id); open(null); }
+    } }, t("Supprimer")) : null,
   ].filter(Boolean);
 
   const link = (known) => h("a", { class: "chip", href: to("labo", known.id), "aria-current": known.id === board.id && !shared ? "page" : null }, known.titre);
   const bar = h("div", { class: "filters" }, await filters(board, values, refresh));
   page.replaceChildren(h("div", { class: "wrap", style: "gap:24px" }, laboTabs("dashboards"),
     h("nav", { class: "chips", "aria-label": "Dashboards" }, DASHBOARDS.map(link), mine.map(link)),
-    missing ? h("p", { class: "banner" }, shared ? "Ce lien de partage est illisible ou incomplet." : "Ce dashboard n'existe pas dans ce navigateur.") : null,
-    origin === "lien" ? h("p", { class: "banner" }, "Dashboard reçu par un lien. Ses requêtes s'exécutent ici, sans accès au réseau.") : null,
+    missing ? h("p", { class: "banner" }, shared ? t("Ce lien de partage est illisible ou incomplet.") : t("Ce dashboard n'existe pas dans ce navigateur.")) : null,
+    origin === "lien" ? h("p", { class: "banner" }, t("Dashboard reçu par un lien. Ses requêtes s'exécutent ici, sans accès au réseau.")) : null,
     h("div", { class: "row between" }, h("div", {}, h("h1", {}, board.titre), board.resume ? h("p", { class: "muted", style: "margin-top:8px" }, board.resume) : null), h("div", { class: "row" }, buttons)),
     bar.children.length ? bar : null,
     board.widgets.length ? h("div", { class: "board" }, cards.map((card) => card.card))
-      : h("div", { class: "card" }, h("p", {}, "Ce dashboard est vide. Écris une requête, puis choisis « Ajouter à un dashboard »."))));
+      : h("div", { class: "card" }, h("p", {}, t("Ce dashboard est vide. Écris une requête, puis choisis « Ajouter à un dashboard ».")))));
   await refresh();
 }
 
 function gallery(page) {
   const mine = store.load();
   const create = async () => {
-    const answer = await ask("Nouveau dashboard", [{ name: "titre", label: "Titre" }], "Créer");
+    const answer = await ask(t("Nouveau dashboard"), [{ name: "titre", label: t("Titre") }], t("Créer"));
     if (answer) open(store.create(answer.titre).id);
   };
   const tile = (board, index) => h("a", { class: "tile", href: to("labo", board.id), style: `min-height:150px;background:linear-gradient(140deg, color-mix(in srgb, var(--s${(index % 8) + 1}) 45%, var(--surface)), var(--surface) 80%)` },
-    h("h3", {}, board.titre), h("p", { class: "small" }, board.resume ?? `${board.widgets.length} graphique(s)`));
+    h("h3", {}, board.titre), h("p", { class: "small" }, board.resume ?? t`${board.widgets.length} graphique(s)`));
   page.replaceChildren(h("div", { class: "wrap" }, laboTabs("dashboards"),
-    h("div", { class: "row between" }, h("div", { class: "stack", style: "gap:8px" }, h("h1", {}, "Dashboards"), h("p", { class: "muted" }, "Copie-en un, ou compose le tien à partir d'une requête.")), h("button", { type: "button", class: "primary", onclick: create }, "Nouveau dashboard")),
-    h("section", { class: "stack" }, h("h2", {}, "Prêts à lire"), h("div", { class: "tiles", style: "--min:300px" }, DASHBOARDS.map(tile))),
-    h("section", { class: "stack" }, h("h2", {}, "Les miens"), mine.length ? h("div", { class: "tiles", style: "--min:300px" }, mine.map(tile)) : h("p", { class: "muted" }, "Aucun pour l'instant. Ils s'enregistrent dans ce navigateur."))));
+    h("div", { class: "row between" }, h("div", { class: "stack", style: "gap:8px" }, h("h1", {}, "Dashboards"), h("p", { class: "muted" }, t("Copie-en un, ou compose le tien à partir d'une requête."))), h("button", { type: "button", class: "primary", onclick: create }, t("Nouveau dashboard"))),
+    h("section", { class: "stack" }, h("h2", {}, t("Prêts à lire")), h("div", { class: "tiles", style: "--min:300px" }, DASHBOARDS.map(tile))),
+    h("section", { class: "stack" }, h("h2", {}, t("Les miens")), mine.length ? h("div", { class: "tiles", style: "--min:300px" }, mine.map(tile)) : h("p", { class: "muted" }, t("Aucun pour l'instant. Ils s'enregistrent dans ce navigateur.")))));
 }

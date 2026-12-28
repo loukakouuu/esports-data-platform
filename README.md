@@ -102,13 +102,19 @@ On choisit un jeu, puis on arrive sur son accueil : derniers matchs, vainqueurs,
 meilleurs joueurs, équipes, agents et cartes. Seul Valorant est ouvert ;
 Counter-Strike et Dota 2 sont annoncés, sans page derrière.
 
-- **Matchs, joueurs, équipes, agents, cartes, armes** : des listes à filtrer
+- **Joueurs, équipes, agents, cartes, armes, matchs** : des listes à filtrer
   par région (Americas, EMEA, Pacific, China, Game Changers) et par tournoi, et
   une fiche par match, joueur, équipe et carte : compositions, agents, meilleurs
   joueurs et équipes. Les filtres vivent dans l'adresse : un lien copié rouvre la
   même vue.
 - **Tournois** : l'affiche de chaque compétition, poules et tableaux compris,
-  reconstruite à partir des seuls matchs.
+  reconstruite à partir des seuls matchs. La saison se lit dans l'ordre, les
+  rendez-vous internationaux en grand.
+- **Deux langues**, français et anglais. Les noms de colonnes et les descriptions
+  de tables du Labo restent en français.
+- **Rôle des joueurs** : celui des agents qu'ils jouent sur plus de la moitié de
+  leurs cartes, sinon « Polyvalent ». Pas de photo : aucune source ouverte au
+  projet n'en donne pour les joueurs en activité.
 - **Recherche** (`Ctrl+K`, et dans chaque liste) : fautes de frappe et
   abréviations admises, plusieurs noms à la fois. « marteen vandal » donne les
   kills de marteen au Vandal.

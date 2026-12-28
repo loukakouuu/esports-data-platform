@@ -262,6 +262,22 @@ sombre seulement. Ajouter un jeu : `games.js`.
   présenter comme celui de vlr.gg.
 - **Affiche d'un tournoi** : `tournament.js` déduit phases, côtés et podium du code
   des pages de match (`CHAMP26GrA 0003`, `… R02-M001`) et des défaites subies.
+- **Deux langues** : le français dans le code, passé par `t(...)`, l'anglais dans
+  `en.js`, la phrase française servant de clé. Un texte sans traduction ou une
+  traduction orpheline fait échouer `site.test.mjs`. Restent en français : les
+  descriptions de tables et les colonnes SQL du Labo.
+- **Photos de joueurs : pas de source.** GRID refuse `imageUrl` à notre clé
+  (« Requester forbidden ») et ses `roles` sont vides ; Commons n'a presque que
+  d'anciens joueurs ; Liquipedia est exclue (vérifié le 2026-12-28). Le rôle
+  affiché vient des agents joués (`roleSql`).
+- **Menu** : six onglets. Agents, cartes et armes partagent « Méta » ; la liste des
+  matchs existe toujours, sans onglet (demande de l'auteur).
+- **Publication** : `.github/stamp_site.py` ajoute la version à chaque adresse de
+  code. Sans lui, le cache de Pages (dix minutes) mêle ancien code et tables neuves.
+- **Prédiction : permise, paris interdits** (FAQ de GRID, règles développeur de
+  Riot, lues le 2026-12-28). Mesure préalable : un Elo sans réglage, sur 512
+  matchs, trouve 58 % des vainqueurs, perte logarithmique 0,673 contre 0,693 au
+  hasard. Rien n'est encore construit.
 - **Recherche** : `words.js` (purs calculs), `lexicon.js` (les noms),
   `conditions.js` (nom vers SQL, rejoué en CI).
 

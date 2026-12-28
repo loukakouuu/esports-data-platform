@@ -5,6 +5,8 @@
 // côté du tableau : on le déduit des défaites déjà subies dans cette phase.
 
 // GRID n'a pas de code : le projet lui en écrit un, « GRID Group Alpha #0003 ».
+import { t } from "./i18n.js";
+
 const GRID = /^GRID (.+) #(\d+)$/;
 const CODE = /^Match:ID (\S+) (?:R(\d+)-M(\d+)|(\d+)|(RxMTP))$/;
 
@@ -100,13 +102,13 @@ export function phases(rows) {
   }
   const swiss = /Masters/.test(rows[0]?.tournament_name ?? "");
   const brackets = found.filter((phase) => phase.kind === "bracket");
-  const NAMES = { "Seeding Bracket": "Placement", "Play-Ins": "Barrages" };
+  const NAMES = { "Seeding Bracket": t("Placement"), "Play-Ins": t("Barrages") };
   for (const phase of found) {
-    if (phase.kind === "bracket") { phase.title = NAMES[phase.matches[0].phase] ?? (phase === brackets.at(-1) ? "Tableau final" : brackets.length > 1 && phase === brackets[0] ? "Barrages" : "Tableau"); continue; }
-    phase.title = swiss ? "Phase suisse" : "Poules";
+    if (phase.kind === "bracket") { phase.title = NAMES[phase.matches[0].phase] ?? (phase === brackets.at(-1) ? t("Tableau final") : brackets.length > 1 && phase === brackets[0] ? t("Barrages") : t("Tableau principal")); continue; }
+    phase.title = swiss ? t("Phase suisse") : t("Poules");
     phase.tables = groups(phase.matches).map((table) => ({ name: table.map((row) => phase.letters.get(row.team)).find(Boolean), rows: table }))
       .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
-      .map((table, index) => ({ name: swiss ? null : `Groupe ${table.name ?? index + 1}`, rows: table.rows }));
+      .map((table, index) => ({ name: swiss ? null : t`Groupe ${table.name ?? index + 1}`, rows: table.rows }));
   }
   return found;
 }

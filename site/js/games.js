@@ -1,12 +1,13 @@
 // Les jeux du site. En ajouter un : une entrée ici, ses tables, ses images.
 
+import { t } from "./i18n.js";
+
 export const GAMES = {
-  valorant: { nom: "Valorant", accent: "#ff4655", ouvert: true, resume: "VCT, Masters, Champions et Game Changers : chaque match, chaque joueur, chaque manche." },
+  valorant: { nom: "Valorant", accent: "#ff4655", ouvert: true, resume: t("VCT, Masters, Champions et Game Changers : chaque match, chaque joueur, chaque manche.") },
   counterstrike: { nom: "Counter-Strike 2", accent: "#f0a13a" },
   dota2: { nom: "Dota 2", accent: "#c8402f" },
 };
 
 export const PAGES = [
-  ["", "Accueil"], ["tournois", "Tournois"], ["matchs", "Matchs"], ["joueurs", "Joueurs"], ["equipes", "Équipes"],
-  ["agents", "Agents"], ["cartes", "Cartes"], ["armes", "Armes"], ["labo", "Labo"],
+  ["", t("Accueil")], ["tournois", t("Tournois")], ["equipes", t("Équipes")], ["joueurs", t("Joueurs")], ["agents", t("Méta")], ["labo", t("Labo")],
 ];

@@ -2,13 +2,14 @@
 // couleurs attribuées dans un ordre fixe, et toujours un tableau équivalent.
 
 import { format, h, resultTable, s } from "./dom.js";
+import { t } from "./i18n.js";
 
 export const TYPES = {
-  table: "Tableau", stat: "Chiffre", bar: "Barres classées", column: "Colonnes",
-  line: "Courbe", scatter: "Nuage de points", heatmap: "Carte de chaleur",
+  table: t("Tableau"), stat: t("Chiffre"), bar: t("Barres classées"), column: t("Colonnes"),
+  line: t("Courbe"), scatter: t("Nuage de points"), heatmap: t("Carte de chaleur"),
 };
 const MAX_SERIES = 8;
-const words = (name) => name.replaceAll("_", " ");
+const words = (name) => t(name.replaceAll("_", " "));
 const color = (index) => `var(--s${index + 1})`;
 
 let tip;
@@ -66,9 +67,9 @@ function pick(result, spec) {
   const x = find(spec.x);
   const y = find(spec.y);
   const group = spec.serie ? find(spec.serie) : -1;
-  if (x < 0 || y < 0) throw new Error("Choisir les colonnes X et Y parmi celles du résultat.");
-  if (result.columns[y].kind !== "number") throw new Error(`La colonne « ${spec.y} » n'est pas un nombre.`);
-  if (spec.serie && group < 0) throw new Error(`La colonne « ${spec.serie} » n'existe pas dans le résultat.`);
+  if (x < 0 || y < 0) throw new Error(t("Choisir les colonnes X et Y parmi celles du résultat."));
+  if (result.columns[y].kind !== "number") throw new Error(t`La colonne « ${spec.y} » n'est pas un nombre.`);
+  if (spec.serie && group < 0) throw new Error(t`La colonne « ${spec.serie} » n'existe pas dans le résultat.`);
   return { x, y, group, kindX: result.columns[x].kind };
 }
 
@@ -82,7 +83,7 @@ function seriesOf(result, group, spec) {
 function legend(series, line) {
   const items = series.names.length < 2 ? null : h("div", { class: "legend" }, series.names.map((name, index) =>
     h("span", {}, h("i", { class: line ? "line" : null, style: `background:${color(index)}` }), name)));
-  const note = series.dropped ? h("p", { class: "small muted" }, `${series.dropped} série(s) de plus dans le tableau.`) : null;
+  const note = series.dropped ? h("p", { class: "small muted" }, t`${series.dropped} série(s) de plus dans le tableau.`) : null;
   return [items, note];
 }
 
@@ -226,7 +227,7 @@ function line(result, spec, width, unit) {
 
 function scatter(result, spec, width, unit) {
   const { x, y } = pick(result, spec);
-  if (result.columns[x].kind !== "number") throw new Error(`La colonne « ${spec.x} » n'est pas un nombre.`);
+  if (result.columns[x].kind !== "number") throw new Error(t`La colonne « ${spec.x} » n'est pas un nombre.`);
   const name = spec.serie ? result.columns.findIndex((column) => column.name === spec.serie) : -1;
   const rows = result.rows.filter((row) => row[x] !== null && row[y] !== null).slice(0, 1500);
   const { box, marks, scale } = frame(width, rows.map((row) => row[y]), unit, false);
@@ -245,7 +246,7 @@ function scatter(result, spec, width, unit) {
 
 function heatmap(result, spec, width, unit) {
   const { x, y, group } = pick(result, spec);
-  if (group < 0) throw new Error("Une carte de chaleur a besoin d'une troisième colonne : la série, en lignes.");
+  if (group < 0) throw new Error(t("Une carte de chaleur a besoin d'une troisième colonne : la série, en lignes."));
   const across = [...new Set(result.rows.map((row) => format(row[x])))].slice(0, 20);
   const down = [...new Set(result.rows.map((row) => format(row[group])))].slice(0, 30);
   const values = result.rows.map((row) => row[y]).filter((value) => value !== null);
@@ -278,7 +279,7 @@ const DRAW = { bar, column, line, scatter, heatmap };
 export function draw(target, result, spec) {
   target.observer?.disconnect();
   const unit = spec.unite ?? "";
-  if (!result.rows.length) return target.replaceChildren(h("p", { class: "muted" }, "Aucune ligne pour ces filtres."));
+  if (!result.rows.length) return target.replaceChildren(h("p", { class: "muted" }, t("Aucune ligne pour ces filtres.")));
   if (spec.type === "stat") {
     const at = Math.max(0, result.columns.findIndex((column) => column.name === spec.y));
     return target.replaceChildren(h("p", { class: "figure" }, format(result.rows[0][at], result.columns[at].kind) + unit));

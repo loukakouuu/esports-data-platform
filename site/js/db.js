@@ -4,6 +4,7 @@
 // coupé : une requête reçue par un lien partagé ne peut ni lire ni envoyer quoi
 // que ce soit sur le réseau.
 
+import { t } from "./i18n.js";
 import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0/+esm";
 
 let connection;
@@ -14,7 +15,7 @@ export let teams;
 
 export async function readImages() {
   const response = await fetch("img/valorant/index.json", { cache: "no-cache" });
-  if (!response.ok) throw new Error("Le catalogue d'images est introuvable.");
+  if (!response.ok) throw new Error(t("Le catalogue d'images est introuvable."));
   return response.json();
 }
 
@@ -25,7 +26,7 @@ export async function readManifest() {
     const response = await fetch(`${folder}/manifest.json`, { cache: "no-cache" });
     if (response.ok) return [folder, await response.json()];
   }
-  throw new Error("Les tables sont introuvables. Lancer analysis/export_site.py.");
+  throw new Error(t("Les tables sont introuvables. Lancer analysis/export_site.py."));
 }
 
 export async function open() {
@@ -42,7 +43,7 @@ export async function open() {
   images = catalogue;
   const files = await Promise.all(manifest.tables.map(async (table) => {
     const response = await fetch(`${folder}/${table.file}?v=${manifest.exported_at}-${table.bytes}`);
-    if (!response.ok) throw new Error(`Table illisible : ${table.name}`);
+    if (!response.ok) throw new Error(t`Table illisible : ${table.name}`);
     return new Uint8Array(await response.arrayBuffer());
   }));
   for (const [index, table] of manifest.tables.entries()) {

@@ -1,6 +1,8 @@
 // Petites briques d'interface. Aucun texte ne passe par innerHTML : les noms de
 // joueurs, les titres partagés et les erreurs SQL sont des données, pas du HTML.
 
+import { locale, t } from "./i18n.js";
+
 export function h(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) {
@@ -23,19 +25,22 @@ export function s(tag, attributes = {}, ...children) {
   return node;
 }
 
-const INTEGER = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-const DECIMAL = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const INTEGER = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+const DECIMAL = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
 
 export function format(value, kind = "text") {
-  if (value === null || value === undefined) return "vide";
+  if (value === null || value === undefined) return t("vide");
   if (kind === "date") return new Date(value).toISOString().slice(0, 10);
   if (kind === "datetime") return new Date(value).toISOString().slice(0, 16).replace("T", " ");
   if (typeof value === "number") {
     return Number.isInteger(value) ? INTEGER.format(value) : DECIMAL.format(value);
   }
-  if (typeof value === "boolean") return value ? "oui" : "non";
+  if (typeof value === "boolean") return value ? t("oui") : t("non");
   return String(value);
 }
+
+// « 1 carte », « 12 cartes ».
+export const count = (value, one, many) => `${format(value)} ${t(value > 1 ? many : one)}`;
 
 export function resultTable(result, { limit = 500, onSort, sorted } = {}) {
   const numeric = result.columns.map((column) => column.kind === "number");
@@ -53,7 +58,7 @@ export function resultTable(result, { limit = 500, onSort, sorted } = {}) {
     const text = plain(column) && value !== null ? String(value) : format(value, column.kind);
     return h("td", { class: value === null ? "null" : numeric[index] ? "num" : null, title: text.length > 40 ? text : null }, text);
   })));
-  return h("div", { class: "tablewrap", tabindex: "0", role: "region", "aria-label": "Résultat" },
+  return h("div", { class: "tablewrap", tabindex: "0", role: "region", "aria-label": t("Résultat") },
     h("table", {}, h("thead", {}, h("tr", {}, head)), h("tbody", {}, body)));
 }
 
@@ -90,7 +95,7 @@ export function ask(title, fields, action) {
     } }, h("h2", {}, title),
       fields.map((field, index) => field.text ? inputs[index] : h("label", { class: "field" }, field.label, inputs[index])),
       h("div", { class: "row" }, h("button", { class: "primary", type: "submit" }, action),
-        h("button", { type: "button", onclick: () => dialog.close() }, "Annuler"))));
+        h("button", { type: "button", onclick: () => dialog.close() }, t("Annuler")))));
     dialog.addEventListener("close", () => { dialog.remove(); resolve(dialog.answer ?? null); });
     document.body.append(dialog);
     dialog.showModal();
