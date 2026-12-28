@@ -210,6 +210,28 @@ classement des équipes et prédiction avec backtest). Les tables `marts.fct_*`
 existent ; aucun notebook n'est écrit. La voie officielle pour aller plus vite
 serait l'API LiquipediaDB, sur demande approuvée — à déposer par l'auteur.
 
+## GRID et le bilan 2026 (2026-12-28)
+
+Riot Games Open Access, servi par GRID : clé gratuite dans `.env`
+(`GRID_API_KEY`). Deux flux, `grid.valorant.series` puis `.series_states`.
+
+- **Complément de Liquipedia, pas remplaçant.** GRID a les armes, les survivants
+  et la ligue chinoise ; il n'a ni la première mort, ni ACS, ni KAST, ni VCT
+  Pacific Stage 1, ni l'Esports World Cup 2026.
+- **Quotas mesurés** : 20 requêtes/min pour la liste, 6/min pour les états. Le
+  refus arrive en 200, erreur `ENHANCE_YOUR_CALM` dans le corps.
+- **Le fil des événements est refusé (403)** : ni ordre des morts, ni tirs manqués.
+- **L'identité d'un joueur n'est sûre par aucun champ.** Deux identifiants pour
+  une personne, un identifiant pour deux (DeLb et f4ngeer, jowa et Deryeon). La
+  graine `grid_player_identity` arbitre ; deux tests signalent tout cas nouveau.
+- **Un sixième joueur fantôme** apparaît parfois, toujours vivant : écarté en staging.
+- Recoupement : kills et morts identiques entre les deux sources pour les 59
+  joueurs appariés à Santiago, comme à Londres.
+- **Aucune réponse brute de GRID dans le dépôt**, tests compris : ses conditions
+  de redistribution ne sont pas publiées.
+
+Le bilan se régénère par `analysis/valorant_season.py --season 2026`.
+
 ## Ce que l'environnement a appris
 
 - **Windows, PowerShell.** Python 3.12.10 et uv 0.12.15 installés.

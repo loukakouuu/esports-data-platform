@@ -58,7 +58,7 @@ select = [
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["ingestion", "tests"]
+files = ["ingestion", "analysis", "tests"]
 pretty = true
 
 [[tool.mypy.overrides]]

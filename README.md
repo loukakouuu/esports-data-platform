@@ -33,6 +33,12 @@ quotas et fraîcheurs distincts. Les réconcilier est le cœur du travail.
 | [OpenDota](https://www.opendota.com/api-keys) | Dota 2 | 50 000 appels/mois · 60 req/min |
 | [BALLDONTLIE](https://cs.balldontlie.io/) | Counter-Strike 2 | Clé requise · **matchs réservés au palier payant** · [spécification OpenAPI](https://www.balldontlie.io/openapi/cs.yml) |
 
+**[GRID](https://grid.gg/riot-open-access/) s'y est ajoutée** pour Valorant, par
+l'offre gratuite Riot Games Open Access : GraphQL, clé sur inscription, vingt
+listes et six états de rencontre par minute. Elle seule donne l'arme de chaque
+kill et les survivants de chaque manche. Aucune réponse de GRID n'est versée au
+dépôt : ses conditions de redistribution ne sont pas publiées.
+
 Les trois se ressemblent si peu que le noyau ne peut pas les supposer
 semblables : JSON contre wikitexte, identifiant décroissant contre jeton de
 continuation, sans clé contre clé obligatoire. C'est voulu.
@@ -93,7 +99,7 @@ transform/          Modèles dbt : brut → normalisé → tables d'analyse
   models/staging/   Renommage et typage, sans interprétation
   models/marts/     Dimensions et faits, communs aux disciplines
   seeds/            Correspondances assumées, versionnées et discutables
-analysis/           Notebooks d'exploration (à venir)
+analysis/           Bilans tirés des tables d'analyse
 models/             Modélisation prédictive et backtests (à venir)
 warehouse/          Entrepôt DuckDB (hors dépôt)
 tests/              Tests de code et tests de données
@@ -176,6 +182,8 @@ uv run esports-ingest run liquipedia.valorant.tournaments --pages 200
 uv run esports-ingest run liquipedia.valorant.tournament_matches --pages 200
 uv run esports-ingest run liquipedia.valorant.match_pages --pages 30   # 4 matchs par page, 2 min
 uv run esports-ingest run opendota.dota2.pro_matches --mode backfill --pages 20
+uv run esports-ingest run grid.valorant.series --pages 60           # clé GRID requise
+uv run esports-ingest run grid.valorant.series_states --pages 220   # 3 matchs par page, 30 s
 uv run esports-ingest state                                      # où en est la collecte
 uv run esports-ingest check                                      # vérifier les données
 ```
@@ -185,6 +193,12 @@ Puis la transformation, depuis `transform/` :
 ```bash
 uv run dbt build      # graine, modèles et tests de données d'un seul coup
 uv run dbt docs serve # le graphe de dépendances, si le cœur vous en dit
+```
+
+Et le bilan d'une saison Valorant, depuis la racine :
+
+```bash
+uv run python analysis/valorant_season.py --season 2026   # écrit analysis/valorant_2026.md
 ```
 
 L'entrepôt atterrit dans `warehouse/esports.duckdb` :
@@ -203,6 +217,10 @@ L'entrepôt atterrit dans `warehouse/esports.duckdb` :
 | `marts.fct_player_map` | La feuille d'un joueur sur une carte |
 | `marts.fct_round` | Une manche : score avant, issue, premier kill et sa conversion |
 | `marts.fct_veto` | Le veto, une étape par ligne |
+| `raw.grid_series`, `raw.grid_series_states` | Rencontres Valorant chez GRID, et leur état final |
+| `marts.fct_player_round` | Un joueur sur une manche : survie, dernier debout |
+| `marts.fct_player_weapon` | Kills, dégâts et coups au but par joueur, carte et arme |
+| `marts.agg_player_season` | La saison d'un joueur Valorant : totaux et taux, par circuit et par niveau |
 | `meta.ingestion_state` | Où en est chaque flux |
 | `meta.ingestion_runs` | Historique des exécutions, échecs compris |
 
@@ -221,14 +239,19 @@ devient intéressant, l'historique n'est pas à recollecter.
 - [x] Valorant — lecture des pages de match, liens tournoi → match, file priorisée
 - [x] Valorant — tables d'analyse : rencontre, carte, joueur, manche, veto
 - [ ] Valorant — collecte des niveaux S et A (en cours, 58 heures au total)
-- [ ] Valorant — analyses : joueurs, agents, cartes, veto, manches
+- [x] Valorant — [bilan du S-Tier 2026](analysis/valorant_2026.md) : premières morts, survie, duels d'ouverture
+- [ ] Valorant — analyses : cartes, veto, manches
 - [ ] Valorant — classement des équipes et prédiction, avec backtest
+- [x] Ingestion GRID — Valorant, par Riot Games Open Access : armes et survie
 - [ ] Demande GRID Open Access (CS2 et Dota 2, données officielles)
 - [ ] Rapprochement des tournois OpenDota et Liquipedia
 
-Ce qui n'est pas encore fait : les analyses elles-mêmes. Les tables sont là,
-la collecte des matchs majeurs avance à son rythme de trente secondes la page,
-mais aucun notebook n'existe encore et rien n'est prédit. Les niveaux B et en
+Ce qui n'est pas encore fait : l'essentiel des analyses. Un premier bilan de
+saison existe, la collecte des matchs majeurs avance à son rythme de trente
+secondes la page, et rien n'est encore prédit. Liquipedia ne publie ni les armes
+ni les survivants ; GRID les donne depuis novembre 2026, ligue chinoise comprise.
+L'ordre des morts après la première et les tirs manqués restent hors de portée :
+l'offre gratuite refuse le téléchargement des événements. Les niveaux B et en
 dessous ne sont pas collectés — 88 000 matchs, un mois de requêtes. Côté
 Counter-Strike, seuls les tournois sont couverts ; côté Dota 2, les matchs ne
 sont pas reliés à leurs tournois, faute d'identifiant commun.
