@@ -21,6 +21,7 @@ esports-ingest = "ingestion.cli:main"
 dev = [
     "dbt-duckdb>=1.11.0",
     "mypy>=1.11",
+    "pillow>=13.0.0",
     "pytest>=8.3",
     "ruff>=0.6",
 ]

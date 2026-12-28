@@ -1,0 +1,537 @@
+{
+ "agents": {
+  "Astra": {
+   "color": "#26146c",
+   "icon": "agents/astra.webp",
+   "portrait": "portraits/astra.webp",
+   "role": "Contrôleur"
+  },
+  "Breach": {
+   "color": "#81331a",
+   "icon": "agents/breach.webp",
+   "portrait": "portraits/breach.webp",
+   "role": "Initiateur"
+  },
+  "Brimstone": {
+   "color": "#363c4f",
+   "icon": "agents/brimstone.webp",
+   "portrait": "portraits/brimstone.webp",
+   "role": "Contrôleur"
+  },
+  "Chamber": {
+   "color": "#20435b",
+   "icon": "agents/chamber.webp",
+   "portrait": "portraits/chamber.webp",
+   "role": "Sentinelle"
+  },
+  "Clove": {
+   "color": "#4b1d80",
+   "icon": "agents/clove.webp",
+   "portrait": "portraits/clove.webp",
+   "role": "Contrôleur"
+  },
+  "Cypher": {
+   "color": "#2f5078",
+   "icon": "agents/cypher.webp",
+   "portrait": "portraits/cypher.webp",
+   "role": "Sentinelle"
+  },
+  "Deadlock": {
+   "color": "#425495",
+   "icon": "agents/deadlock.webp",
+   "portrait": "portraits/deadlock.webp",
+   "role": "Sentinelle"
+  },
+  "Fade": {
+   "color": "#1d2846",
+   "icon": "agents/fade.webp",
+   "portrait": "portraits/fade.webp",
+   "role": "Initiateur"
+  },
+  "Gekko": {
+   "color": "#371c5c",
+   "icon": "agents/gekko.webp",
+   "portrait": "portraits/gekko.webp",
+   "role": "Initiateur"
+  },
+  "Harbor": {
+   "color": "#275146",
+   "icon": "agents/harbor.webp",
+   "portrait": "portraits/harbor.webp",
+   "role": "Contrôleur"
+  },
+  "Hush": {
+   "color": "#3d2c44",
+   "icon": "agents/hush.webp",
+   "portrait": "portraits/hush.webp",
+   "role": "Duelliste"
+  },
+  "Iso": {
+   "color": "#30336e",
+   "icon": "agents/iso.webp",
+   "portrait": "portraits/iso.webp",
+   "role": "Duelliste"
+  },
+  "Jett": {
+   "color": "#25607a",
+   "icon": "agents/jett.webp",
+   "portrait": "portraits/jett.webp",
+   "role": "Duelliste"
+  },
+  "KAY/O": {
+   "color": "#1c2a69",
+   "icon": "agents/kay-o.webp",
+   "portrait": "portraits/kay-o.webp",
+   "role": "Initiateur"
+  },
+  "Killjoy": {
+   "color": "#522162",
+   "icon": "agents/killjoy.webp",
+   "portrait": "portraits/killjoy.webp",
+   "role": "Sentinelle"
+  },
+  "Miks": {
+   "color": "#462b75",
+   "icon": "agents/miks.webp",
+   "portrait": "portraits/miks.webp",
+   "role": "Contrôleur"
+  },
+  "Neon": {
+   "color": "#413476",
+   "icon": "agents/neon.webp",
+   "portrait": "portraits/neon.webp",
+   "role": "Duelliste"
+  },
+  "Omen": {
+   "color": "#433178",
+   "icon": "agents/omen.webp",
+   "portrait": "portraits/omen.webp",
+   "role": "Contrôleur"
+  },
+  "Phoenix": {
+   "color": "#74321c",
+   "icon": "agents/phoenix.webp",
+   "portrait": "portraits/phoenix.webp",
+   "role": "Duelliste"
+  },
+  "Raze": {
+   "color": "#742e1e",
+   "icon": "agents/raze.webp",
+   "portrait": "portraits/raze.webp",
+   "role": "Duelliste"
+  },
+  "Reyna": {
+   "color": "#662d62",
+   "icon": "agents/reyna.webp",
+   "portrait": "portraits/reyna.webp",
+   "role": "Duelliste"
+  },
+  "Sage": {
+   "color": "#1f5148",
+   "icon": "agents/sage.webp",
+   "portrait": "portraits/sage.webp",
+   "role": "Sentinelle"
+  },
+  "Skye": {
+   "color": "#436a51",
+   "icon": "agents/skye.webp",
+   "portrait": "portraits/skye.webp",
+   "role": "Initiateur"
+  },
+  "Sova": {
+   "color": "#355285",
+   "icon": "agents/sova.webp",
+   "portrait": "portraits/sova.webp",
+   "role": "Initiateur"
+  },
+  "Tejo": {
+   "color": "#80451b",
+   "icon": "agents/tejo.webp",
+   "portrait": "portraits/tejo.webp",
+   "role": "Initiateur"
+  },
+  "Veto": {
+   "color": "#1a5d65",
+   "icon": "agents/veto.webp",
+   "portrait": "portraits/veto.webp",
+   "role": "Sentinelle"
+  },
+  "Viper": {
+   "color": "#1a5f46",
+   "icon": "agents/viper.webp",
+   "portrait": "portraits/viper.webp",
+   "role": "Contrôleur"
+  },
+  "Vyse": {
+   "color": "#492280",
+   "icon": "agents/vyse.webp",
+   "portrait": "portraits/vyse.webp",
+   "role": "Sentinelle"
+  },
+  "Waylay": {
+   "color": "#482e61",
+   "icon": "agents/waylay.webp",
+   "portrait": "portraits/waylay.webp",
+   "role": "Duelliste"
+  },
+  "Yoru": {
+   "color": "#222b67",
+   "icon": "agents/yoru.webp",
+   "portrait": "portraits/yoru.webp",
+   "role": "Duelliste"
+  }
+ },
+ "maps": {
+  "Abyss": {
+   "splash": "maps/abyss.webp"
+  },
+  "Ascent": {
+   "splash": "maps/ascent.webp"
+  },
+  "Bind": {
+   "splash": "maps/bind.webp"
+  },
+  "Breeze": {
+   "splash": "maps/breeze.webp"
+  },
+  "Corrode": {
+   "splash": "maps/corrode.webp"
+  },
+  "Fracture": {
+   "splash": "maps/fracture.webp"
+  },
+  "Haven": {
+   "splash": "maps/haven.webp"
+  },
+  "Icebox": {
+   "splash": "maps/icebox.webp"
+  },
+  "Lotus": {
+   "splash": "maps/lotus.webp"
+  },
+  "Pearl": {
+   "splash": "maps/pearl.webp"
+  },
+  "Split": {
+   "splash": "maps/split.webp"
+  },
+  "Summit": {
+   "splash": "maps/summit.webp"
+  },
+  "Sunset": {
+   "splash": "maps/sunset.webp"
+  }
+ },
+ "teams": {
+  "100 Thieves": {
+   "author": "100 Thieves",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/100-thieves.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:100_Thieves_logo.svg"
+  },
+  "Cloud9": {
+   "author": "Cloud9",
+   "dark": false,
+   "licence": "Public domain",
+   "logo": "teams/cloud9.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Cloud9_logo_c._2023.svg"
+  },
+  "DRX": {
+   "author": "DRX",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/drx.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:DRX_logo_2023.png"
+  },
+  "EDward Gaming": {
+   "author": "Edward Gaming",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/edward-gaming.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Edward_Gaming_logo.png"
+  },
+  "ENVY": {
+   "author": "Team Envy",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/envy.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Team_Envy_logo.svg"
+  },
+  "Evil Geniuses": {
+   "author": "Evil Geniuses",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/evil-geniuses.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Evil_Geniuses_Logo.svg"
+  },
+  "Fluxo W7M": {
+   "author": "Equipe de design/branding do Fluxo W7M.",
+   "dark": true,
+   "licence": "CC BY 3.0",
+   "logo": "teams/fluxo-w7m.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Escudofluxow7m.png"
+  },
+  "Gen.G Esports": {
+   "author": "Gen.G",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/gen-g-esports.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Gen.G_Logo.svg"
+  },
+  "Gen.G GC": {
+   "author": "Gen.G",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/gen-g-esports.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Gen.G_Logo.svg"
+  },
+  "Gentle Mates": {
+   "author": "Squeezie",
+   "dark": false,
+   "licence": "CC BY-SA 4.0",
+   "logo": "teams/gentle-mates.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Gentle_Mates.jpg"
+  },
+  "Gentle Mates GC": {
+   "author": "Squeezie",
+   "dark": false,
+   "licence": "CC BY-SA 4.0",
+   "logo": "teams/gentle-mates.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Gentle_Mates.jpg"
+  },
+  "Global Esports": {
+   "author": "Global Esports",
+   "dark": false,
+   "licence": "Public domain",
+   "logo": "teams/global-esports.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Global_Esports.png"
+  },
+  "JD Gaming": {
+   "author": "JDGaming",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/jd-gaming.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Logo_JD_Gaming.png"
+  },
+  "Joblife": {
+   "author": "JLTOMY",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/joblife.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Joblifelogo_profile_(1).png"
+  },
+  "Karmine Corp": {
+   "author": "Karmine Corp",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/karmine-corp.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Karmine_Corp_logo.svg"
+  },
+  "LOUD": {
+   "author": "LOUD",
+   "dark": false,
+   "licence": "Public domain",
+   "logo": "teams/loud.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:LOUD_logo.svg"
+  },
+  "MIBR": {
+   "author": "MIBR (also know as Made in Brazil)",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/mibr.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Made_In_Brazil_logo.png"
+  },
+  "MIBR GC": {
+   "author": "MIBR (also know as Made in Brazil)",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/mibr.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Made_In_Brazil_logo.png"
+  },
+  "NRG": {
+   "author": "NRG Esports",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/nrg.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:NRG_2024_logo.png"
+  },
+  "Natus Vincere": {
+   "author": "Natus Vincere",
+   "dark": false,
+   "licence": "Public domain",
+   "logo": "teams/natus-vincere.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:NAVI-Logo.svg"
+  },
+  "Paper Rex": {
+   "author": "Paper Rex",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/paper-rex.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Paper_Rex_logo.svg"
+  },
+  "Rex Regum Qeon": {
+   "author": "Rex Regum Qeon (RRQ)",
+   "dark": false,
+   "licence": "Public domain",
+   "logo": "teams/rex-regum-qeon.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:RRQ_(Rex_Regum_Qeon)_Logo_(SVG)_-_Vector69Com.svg"
+  },
+  "Sentinels": {
+   "author": "Sentinels",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/sentinels.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Sentinels_logo.svg"
+  },
+  "Shopify Rebellion Gold": {
+   "author": "Shopify Rebellion",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/shopify-rebellion-gold.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:Shopify_Rebellion_logo.png"
+  },
+  "T1": {
+   "author": "T1",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/t1.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:T1_esports_logo.svg"
+  },
+  "ZETA DIVISION": {
+   "author": "GANYMEDE Inc.",
+   "dark": true,
+   "licence": "Public domain",
+   "logo": "teams/zeta-division.webp",
+   "source": "https://commons.wikimedia.org/wiki/File:ZETADIVISION_black_type_logo.png"
+  }
+ },
+ "weapons": {
+  "ares": {
+   "category": "Mitrailleuse",
+   "cost": 1600,
+   "icon": "weapons/ares.webp",
+   "name": "Ares"
+  },
+  "bandit": {
+   "category": "Arme de poing",
+   "cost": 600,
+   "icon": "weapons/bandit.webp",
+   "name": "Bandit"
+  },
+  "bucky": {
+   "category": "Fusil à pompe",
+   "cost": 850,
+   "icon": "weapons/bucky.webp",
+   "name": "Bucky"
+  },
+  "bulldog": {
+   "category": "Fusil",
+   "cost": 2050,
+   "icon": "weapons/bulldog.webp",
+   "name": "Bulldog"
+  },
+  "classic": {
+   "category": "Arme de poing",
+   "cost": 0,
+   "icon": "weapons/classic.webp",
+   "name": "Classic"
+  },
+  "frenzy": {
+   "category": "Arme de poing",
+   "cost": 450,
+   "icon": "weapons/frenzy.webp",
+   "name": "Frenzy"
+  },
+  "ghost": {
+   "category": "Arme de poing",
+   "cost": 500,
+   "icon": "weapons/ghost.webp",
+   "name": "Ghost"
+  },
+  "guardian": {
+   "category": "Fusil",
+   "cost": 2250,
+   "icon": "weapons/guardian.webp",
+   "name": "Guardian"
+  },
+  "judge": {
+   "category": "Fusil à pompe",
+   "cost": 1850,
+   "icon": "weapons/judge.webp",
+   "name": "Judge"
+  },
+  "marshal": {
+   "category": "Précision",
+   "cost": 950,
+   "icon": "weapons/marshal.webp",
+   "name": "Marshal"
+  },
+  "melee": {
+   "category": "Corps à corps",
+   "cost": null,
+   "icon": "weapons/melee.webp",
+   "name": "Melee"
+  },
+  "odin": {
+   "category": "Mitrailleuse",
+   "cost": 3200,
+   "icon": "weapons/odin.webp",
+   "name": "Odin"
+  },
+  "operator": {
+   "category": "Précision",
+   "cost": 4700,
+   "icon": "weapons/operator.webp",
+   "name": "Operator"
+  },
+  "outlaw": {
+   "category": "Précision",
+   "cost": 2400,
+   "icon": "weapons/outlaw.webp",
+   "name": "Outlaw"
+  },
+  "phantom": {
+   "category": "Fusil",
+   "cost": 2900,
+   "icon": "weapons/phantom.webp",
+   "name": "Phantom"
+  },
+  "sheriff": {
+   "category": "Arme de poing",
+   "cost": 800,
+   "icon": "weapons/sheriff.webp",
+   "name": "Sheriff"
+  },
+  "shorty": {
+   "category": "Arme de poing",
+   "cost": 300,
+   "icon": "weapons/shorty.webp",
+   "name": "Shorty"
+  },
+  "spectre": {
+   "category": "Mitraillette",
+   "cost": 1600,
+   "icon": "weapons/spectre.webp",
+   "name": "Spectre"
+  },
+  "stinger": {
+   "category": "Mitraillette",
+   "cost": 1100,
+   "icon": "weapons/stinger.webp",
+   "name": "Stinger"
+  },
+  "vandal": {
+   "category": "Fusil",
+   "cost": 2900,
+   "icon": "weapons/vandal.webp",
+   "name": "Vandal"
+  },
+  "warden": {
+   "category": "Fusil",
+   "cost": 2900,
+   "icon": "weapons/warden.webp",
+   "name": "Warden"
+  }
+ }
+}

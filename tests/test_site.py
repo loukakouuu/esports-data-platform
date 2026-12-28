@@ -47,6 +47,25 @@ def test_la_version_publiee_ne_donne_de_grid_que_des_totaux() -> None:
             assert not colonnes & DETAIL, table["name"]
 
 
+def test_chaque_image_est_la_et_chaque_logo_est_libre() -> None:
+    dossier = PUBLIC.parent / "img" / "valorant"
+    index = json.loads((dossier / "index.json").read_text(encoding="utf-8"))
+
+    chemins = [
+        fiche[cle]
+        for famille in ("agents", "maps", "weapons", "teams")
+        for fiche in index[famille].values()
+        for cle in ("icon", "portrait", "splash", "logo")
+        if fiche.get(cle)
+    ]
+    assert len(chemins) > 80
+    assert not [chemin for chemin in chemins if not (dossier / chemin).is_file()]
+    for equipe, logo in index["teams"].items():
+        assert logo["licence"].startswith(("Public domain", "CC BY", "CC0")), equipe
+        assert "NC" not in logo["licence"] and "ND" not in logo["licence"], equipe
+        assert logo["author"] and logo["source"].startswith("https://commons."), equipe
+
+
 def test_l_export_suit_l_entrepot(entrepot_peuple: Path, tmp_path: Path) -> None:
     assert _dbt("build", entrepot_peuple, tmp_path).returncode == 0
 
