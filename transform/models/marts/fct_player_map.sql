@@ -15,10 +15,25 @@
 -- Les poids sont un choix, pas une estimation. La formule est linéaire en taux par
 -- manche : la moyenne des cartes, pondérée par les manches, est donc exactement le
 -- Rating de la saison.
+--
+-- Pour la ligue chinoise, Liquipedia n'a ni ADR, ni KAST, ni duels d'ouverture. Le
+-- Rating y est estimé, et `rating_estimated` le dit : une régression linéaire sur
+-- kills, morts, assistances et ACS, apprise sur les 60 % les plus anciennes des 14 690
+-- feuilles complètes de l'élite 2026 et jugée sur les suivantes. Écart moyen de 0,05
+-- par carte et de 0,01 sur une saison ; `assert_rating_estime_fidele` le revérifie.
+-- Ces feuilles n'entrent pas dans les moyennes de circuit.
+
+{% set estimate = {
+    'base': 0.792, 'kills': 0.460, 'deaths': -0.703, 'assists': 0.0774, 'acs': 0.00181
+} %}
 
 with players as (
 
-    select * from {{ ref('stg_liquipedia__match_players') }}
+    select
+        *,
+        adr is not null and kast_pct is not null and first_kills is not null
+            and first_deaths is not null as is_complete
+    from {{ ref('stg_liquipedia__match_players') }}
 
 ),
 
@@ -76,23 +91,34 @@ final as (
 
         round(
             0.35 * (players.kills / nullif(players.rounds_played, 0))
-            / nullif(sum(players.kills) over circuit / sum(players.rounds_played) over circuit, 0)
+            / nullif(sum(players.kills) filter (where is_complete) over circuit
+                / sum(players.rounds_played) filter (where is_complete) over circuit, 0)
             + 0.15 * (1 - players.deaths / nullif(players.rounds_played, 0))
-            / nullif(1 - sum(players.deaths) over circuit / sum(players.rounds_played) over circuit, 0)
+            / nullif(1 - sum(players.deaths) filter (where is_complete) over circuit
+                / sum(players.rounds_played) filter (where is_complete) over circuit, 0)
             + 0.20 * players.adr
             / nullif(
-                sum(players.adr * players.rounds_played) over circuit
-                / sum(players.rounds_played) over circuit, 0
+                sum(players.adr * players.rounds_played) filter (where is_complete) over circuit
+                / sum(players.rounds_played) filter (where is_complete) over circuit, 0
             )
             + 0.30 * players.kast_pct
             / nullif(
-                sum(players.kast_pct * players.rounds_played) over circuit
-                / sum(players.rounds_played) over circuit, 0
+                sum(players.kast_pct * players.rounds_played)
+                    filter (where is_complete) over circuit
+                / sum(players.rounds_played) filter (where is_complete) over circuit, 0
             )
             + 0.50 * (players.first_kills - players.first_deaths)
             / nullif(players.rounds_played, 0),
             3
-        ) as rating
+        ) as rating_measured,
+        round(
+            {{ estimate.base }}
+            + ({{ estimate.kills }} * players.kills + {{ estimate.deaths }} * players.deaths
+                + {{ estimate.assists }} * players.assists)
+            / nullif(players.rounds_played, 0)
+            + {{ estimate.acs }} * players.acs,
+            3
+        ) as rating_from_basics
 
     from players
     left join maps on players.map_key = maps.map_key
@@ -102,4 +128,9 @@ final as (
 
 )
 
-select * from final
+select
+    * exclude (rating_measured, rating_from_basics),
+    coalesce(rating_measured, rating_from_basics) as rating,
+    rating_measured is null and rating_from_basics is not null as rating_estimated,
+    rating_from_basics
+from final

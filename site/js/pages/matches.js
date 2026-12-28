@@ -5,7 +5,7 @@ import { t } from "../i18n.js";
 import { quote } from "../parameters.js";
 import { asked, SERIES } from "../lexicon.js";
 import { params, shortName, to, where } from "../state.js";
-import { agentIcon, crest, dataTable, day, listPage, longDay, MATCH, matchCard, nothing, playerLink, rating, records, splash, teamColor } from "../ui.js";
+import { agentIcon, chinaNote, crest, dataTable, day, listPage, longDay, MATCH, matchCard, nothing, playerLink, ratingOf, records, splash, teamColor } from "../ui.js";
 
 const STEP = 60;
 
@@ -58,7 +58,7 @@ function timeline(rounds, teams) {
 const SHEET = [
   { label: t("Joueur"), cell: (row) => h("span", { class: "row", style: "gap:8px;flex-wrap:nowrap" }, playerLink(row.player, row.nom, null), row.mvp ? h("span", { class: "mvp", title: t("Meilleur Rating, d'après le calcul de ce projet") }, "MVP") : null) },
   { label: "Agents", cell: (row) => h("span", { class: "row", style: "gap:4px;flex-wrap:nowrap" }, String(row.agents).split("|").map((agent) => agentIcon(agent, 28))) },
-  { label: "Rating", num: true, title: t("1,00 est le joueur moyen du circuit"), cell: (row) => rating(row.rating) },
+  { label: "Rating", num: true, title: t("1,00 est le joueur moyen du circuit"), cell: ratingOf },
   { key: "acs", label: "ACS", num: true }, { key: "k", label: "K", num: true }, { key: "d", label: "D", num: true }, { key: "a", label: "A", num: true },
   { label: "+/-", num: true, cell: (row) => h("span", { class: row.k >= row.d ? "win" : "loss" }, `${row.k > row.d ? "+" : ""}${row.k - row.d}`) },
   { key: "kast", label: "KAST", num: true, title: t("En pourcentage") }, { key: "adr", label: "ADR", num: true }, { key: "hs", label: t("Têtes %"), num: true },
@@ -66,15 +66,15 @@ const SHEET = [
 ];
 
 export async function matchPage(page, id) {
-  const [match] = await records(`SELECT ${MATCH}, source_name FROM fct_series WHERE series_key = ${quote(id)}`);
+  const [match] = await records(`SELECT ${MATCH} FROM fct_series WHERE series_key = ${quote(id)}`);
   if (!match) return page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, t("Match introuvable")), h("a", { href: to("matchs") }, t("Voir tous les matchs"))));
   const [maps, veto, rounds, sheets] = await Promise.all([
     records(`SELECT * FROM fct_map WHERE series_key = ${quote(id)} ORDER BY map_number`),
     records(`SELECT action, map_name, team FROM fct_veto WHERE series_key = ${quote(id)} ORDER BY veto_order`),
     records(`SELECT * FROM fct_round WHERE series_key = ${quote(id)} ORDER BY map_number, round_number`),
     records(`SELECT coalesce(map_key, 'tout') AS carte, side, player, any_value(player_name) AS nom, string_agg(DISTINCT agent, '|') AS agents, sum(rounds_played) AS manches,
-      round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating, round(sum(acs * rounds_played) / sum(rounds_played)) AS acs, sum(kills) AS k, sum(deaths) AS d, sum(assists) AS a, round(sum(kast_pct * rounds_played) / sum(rounds_played)) AS kast,
-      round(sum(adr * rounds_played) / sum(rounds_played)) AS adr, round(sum(headshot_pct * rounds_played) / sum(rounds_played)) AS hs, sum(first_kills) AS fk, sum(first_deaths) AS fd
+      round(sum(rating * rounds_played) / sum(rounds_played) FILTER (WHERE rating IS NOT NULL), 2) AS rating, bool_or(rating_estimated) AS estime, round(sum(acs * rounds_played) / sum(rounds_played) FILTER (WHERE acs IS NOT NULL)) AS acs, sum(kills) AS k, sum(deaths) AS d, sum(assists) AS a, round(sum(kast_pct * rounds_played) / sum(rounds_played) FILTER (WHERE kast_pct IS NOT NULL)) AS kast,
+      round(sum(adr * rounds_played) / sum(rounds_played) FILTER (WHERE adr IS NOT NULL)) AS adr, round(sum(headshot_pct * rounds_played) / sum(rounds_played) FILTER (WHERE headshot_pct IS NOT NULL)) AS hs, sum(first_kills) AS fk, sum(first_deaths) AS fd
       FROM fct_player_map WHERE series_key = ${quote(id)} GROUP BY GROUPING SETS ((map_key, side, player), (side, player)) ORDER BY rating DESC NULLS LAST, acs DESC`),
   ]);
   // Le MVP d'une carte ou du match : le meilleur Rating, les remplaçants d'une manche exclus.
@@ -85,9 +85,11 @@ export async function matchPage(page, id) {
   }
   const mvp = best.get("tout");
   const teams = [match.side_1_team, match.side_2_team];
+  // Une statistique que la source ne donne pas pour ce match n'a pas de colonne.
+  const columns = SHEET.filter((column) => !column.key || sheets.some((row) => row[column.key] !== null));
   const sheet = (key) => h("div", { class: "duo" }, [1, 2].map((side) => h("div", { class: "stack", style: "gap:10px" },
     h("a", { class: "who", href: to("equipe", teams[side - 1]) }, crest(teams[side - 1], 30), h("span", {}, teams[side - 1])),
-    dataTable(sheets.filter((row) => row.carte === key && row.side === side), SHEET))));
+    dataTable(sheets.filter((row) => row.carte === key && row.side === side), columns))));
 
   const detail = h("div", { class: "stack" });
   const tabs = h("div", { class: "chips", role: "group", "aria-label": t("Cartes du match") }, [h("button", { type: "button", class: "chip", onclick: () => choose(-1) }, t("Tout le match")),
@@ -96,10 +98,11 @@ export async function matchPage(page, id) {
     [...tabs.children].forEach((tab, position) => tab.setAttribute("aria-pressed", String(position === index + 1)));
     if (index < 0) return detail.replaceChildren(sheet("tout"));
     const map = maps[index];
-    detail.replaceChildren(banner(map), timeline(rounds.filter((round) => round.map_key === map.map_key), teams), sheet(map.map_key));
+    const played = rounds.filter((round) => round.map_key === map.map_key);
+    detail.replaceChildren(banner(map), ...played.length ? [timeline(played, teams)] : [], sheet(map.map_key));
   }
   function banner(map) {
-    const halves = (side) => h("div", {}, h("strong", {}, teams[side - 1]), h("div", { class: "small muted" }, t`Attaque ${format(map[`side_${side}_atk_rounds`])}, défense ${format(map[`side_${side}_def_rounds`])}`));
+    const halves = (side) => h("div", {}, h("strong", {}, teams[side - 1]), map.side_1_atk_rounds === null ? null : h("div", { class: "small muted" }, t`Attaque ${format(map[`side_${side}_atk_rounds`])}, défense ${format(map[`side_${side}_def_rounds`])}`));
     return h("div", { class: "mapbanner" }, splash(map.map_name), halves(1), h("div", { style: "text-align:center" }, h("div", { class: "s" }, `${map.side_1_rounds} : ${map.side_2_rounds}`),
         h("div", { class: "small" }, map.map_name, map.picked_by ? t`, choix de ${map.picked_by}` : map.is_decider ? t(", carte décisive") : "", map.duration_seconds ? `, ${Math.round(map.duration_seconds / 60)} min` : "")), halves(2));
   }
@@ -112,9 +115,9 @@ export async function matchPage(page, id) {
     h("section", { class: "hero", style: `--tint:${teamColor(match.winning_side === 2 ? teams[1] : teams[0])}` }, splash(maps[0]?.map_name, { loading: "eager" }),
       h("div", { class: "inner one" }, h("h1", { class: "sr" }, t`${teams[0]} contre ${teams[1]}`), h("div", { class: "versus" }, team(teams[0]), h("div", { class: "score" }, score(1), " : ", score(2)), team(teams[1])),
         h("p", { style: "text-align:center" }, h("a", { href: to("tournoi", match.tournament_name) }, shortName(match.tournament_name)), `, ${day(match.played_at)}`),
-        mvp ? h("p", { class: "row", style: "justify-content:center;gap:10px" }, h("span", { class: "mvp", title: t("Meilleur Rating, d'après le calcul de ce projet") }, t("MVP du match")), playerLink(mvp.player, mvp.nom, String(mvp.agents).split("|")[0], 34), h("b", { title: "Rating" }, rating(mvp.rating))) : null)),
+        mvp ? h("p", { class: "row", style: "justify-content:center;gap:10px" }, h("span", { class: "mvp", title: t("Meilleur Rating, d'après le calcul de ce projet") }, t("MVP du match")), playerLink(mvp.player, mvp.nom, String(mvp.agents).split("|")[0], 34), h("b", { title: "Rating" }, ratingOf(mvp))) : null)),
     h("div", { class: "wrap" },
       veto.length ? h("section", {}, h("h2", { style: "margin-bottom:12px" }, "Veto"), h("ol", { class: "veto" }, veto.map((step) => h("li", { class: step.action }, splash(step.map_name), step.map_name, h("small", {}, `${ACTIONS[step.action] ?? step.action}${step.team ? t` par ${step.team}` : ""}`))))) : null,
-      sheets.length ? h("section", { class: "stack" }, h("h2", {}, t("Feuille de match")), tabs, detail)
-        : h("section", { class: "stack" }, h("h2", {}, t("Cartes")), maps.map(banner), h("p", { class: "muted small" }, match.source_name === "grid" ? t`Scores d'après GRID, sans feuille de joueur.${match.side_1_maps + match.side_2_maps > maps.length ? t(" Une carte du match y manque.") : ""}` : t("Pas de feuille de match.")))));
+      sheets.length ? h("section", { class: "stack" }, h("h2", {}, t("Feuille de match")), chinaNote(match.tournament_name), tabs, detail)
+        : h("section", { class: "stack" }, h("h2", {}, t("Cartes")), maps.map(banner), h("p", { class: "muted small" }, t("Pas de feuille de match.")))));
 }

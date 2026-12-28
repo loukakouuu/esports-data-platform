@@ -117,19 +117,27 @@ test("les poules se classent aux victoires puis à la différence de cartes", ()
   assert.deepEqual(pool.tables[0].rows.map((row) => [row.team, row.won, row.mapsWon - row.mapsLost]), [["A", 1, 1], ["C", 1, 0], ["B", 1, -1]]);
 });
 
-test("un tournoi venu de GRID se lit par ses phases, sans numéro de tour", () => {
-  const found = phases([
-    match("x", "A", "B", [2, 0]), match("x", "C", "D", [2, 1]), match("x", "A", "C", [2, 1]),
-    match("x", "B", "D", [2, 0]), match("x", "C", "B", [0, 2]), match("x", "A", "B", [1, 3]),
-  ].map((row, index) => ({ ...row, page_title: `GRID Playoffs #000${index + 1}` })));
-  assert.equal(found[0].title, "Tableau final");
-  assert.deepEqual(podium(found), ["B", "A", "C"]);
-  const [pool] = phases([{ ...match("x", "A", "B", [2, 0]), page_title: "GRID Group Omega #0001" }]);
-  assert.equal(pool.tables[0].name, "Groupe Omega");
+test("deux côtés sans grande finale donnent deux billets, pas un vainqueur", () => {
+  const found = phases([match("Q R01-M001", "A", "B", [2, 0]), match("Q R01-M002", "C", "D", [2, 1]), match("Q R02-M001", "A", "C", [2, 1]), match("Q R02-M002", "B", "D", [2, 0]), match("Q R03-M001", "C", "B", [2, 0])]);
+  assert.deepEqual(podium(found), []);
+  assert.deepEqual(qualified(found), ["A", "C"]);
 });
 
 const catalogue = JSON.parse(readFileSync(new URL("../../site/img/valorant/index.json", import.meta.url), "utf8"));
 const written = files.filter((name) => !["en.js", "i18n.js"].includes(name)).flatMap((name) => read(name).map((text) => ({ ...text, name })));
+
+test("chaque page importe ce qu'elle emprunte aux modules communs", () => {
+  const source = (name) => readFileSync(new URL(`../../site/js/${name}`, import.meta.url), "utf8");
+  for (const shared of ["ui.js", "stats.js", "tournament.js", "state.js", "dom.js"]) {
+    const exported = [...source(shared).matchAll(/^export (?:const|let|async function|function) (\w+)/gm)].map((found) => found[1]);
+    for (const page of files.filter((name) => name.startsWith("pages/"))) {
+      const text = source(page);
+      const own = new Set([...text.matchAll(/^import .*?\{(.*?)\}/gm)].flatMap((found) => found[1].split(",").map((name) => name.split(" as ")[0].trim())));
+      const forgotten = exported.filter((name) => !own.has(name) && new RegExp(`(?<![\\w.$"])${name}\\((?!\\*|DISTINCT )`).test(text) && !new RegExp(`(?:const|function|let) (?:\\w+, )*${name}\\b`).test(text));
+      assert.deepEqual(forgotten, [], `${page} oublie d'importer de ${shared}`);
+    }
+  }
+});
 
 test("chaque texte du site a sa traduction anglaise", () => {
   assert.deepEqual(texts('t("Été") + h(`a ${t`b ${c}`}`)').map((text) => [text.key, text.spoken]), [["Été", true], ["b {0}", true], ["a {0}", false]]);

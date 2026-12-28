@@ -43,18 +43,16 @@ Ne pas les rouvrir sans raison ; elles ont été arbitrées.
 - **vlr.gg ne se collecte pas.** Son `robots.txt` n'interdit presque rien, mais
   ses conditions d'utilisation proscrivent « spider, robot, scraper » et « data
   mining » (vérifié le 2026-11-11). C'est une référence d'analyse, pas une source.
-- **Liquipedia — aucune nouvelle collecte par l'API MediaWiki.** Ses conditions,
-  relues le 2026-12-28, disent l'usage hors édition « not supported » et renvoient
-  vers LiquipediaDB, sur demande approuvée ; l'accès automatisé aux pages HTML
-  n'est jamais permis. L'affirmation « accès libre » d'avant était fausse. La
-  demande est à déposer par l'auteur. Ni images ni logos à y prendre. Si une
-  collecte reprend un jour :
+- **Liquipedia — collecte par l'API MediaWiki, à leur cadence** (décision de l'auteur,
+  2026-12-28). Leurs conditions disent l'usage hors édition « not supported », sans
+  l'interdire ; LiquipediaDB n'est ouverte qu'aux entreprises, l'auteur ne la demandera
+  pas. S'arrêter s'ils bloquent. L'accès automatisé aux pages HTML hors API reste
+  interdit. Ni images ni logos à y prendre.
   Respecter 1 req/2 s, et 1 req/30 s pour `action=parse`. Supporter gzip.
   Envoyer un `User-Agent` descriptif incluant un contact — un agent générique
   comme `python-requests` se fait bloquer. **Ce contact ne doit pas être en dur
   dans le dépôt** : il vit dans `.env` (`LIQUIPEDIA_USER_AGENT`). Attribuer en
-  CC-BY-SA 3.0. L'API LiquipediaDB, elle, reste sur demande approuvée et donne
-  des données structurées plutôt que du wikitexte : piste à garder en réserve.
+  CC-BY-SA 3.0.
 - **Aucune donnée personnelle** dans le dépôt, les README ou les commits.
   L'adresse de commit est `221532583+loukakouuu@users.noreply.github.com` —
   vérifier `git config user.email` avant de committer.
@@ -186,7 +184,14 @@ vaut 100 matchs et l'état reprend tout seul.
 Trois flux, à lancer dans cet ordre : `liquipedia.valorant.tournaments`, puis
 `.tournament_matches`, puis `.match_pages`.
 
-- **Le wikitexte d'un match ne contient pas ses scores.** Les pages de l'espace
+- **Ligue chinoise : la feuille est dans la page du tournoi** (`{{Match}}`, `{{Map}}`,
+  `{{PSI}}`), Riot ne servant pas ces matchs à Liquipedia. Flux
+  `liquipedia.valorant.embedded_matches`, à lancer après `.match_pages` : deux requêtes
+  pour 163 matchs. Titres reconstruits (`Match:ID <tableau> R01-M001`), équipes et
+  joueurs traduits par la graine `liquipedia_alias`. Ni ADR, ni KAST, ni duels, ni
+  manches, donc `rating_estimated`. Tout taux doit diviser par les seules manches où sa
+  statistique est connue.
+- **Ailleurs, le wikitexte d'un match ne contient pas ses scores.** Les pages de l'espace
   `Match:` (130) portent `{{ApiMap|matchid=…}}` : Liquipedia résout l'identifiant
   auprès de l'API de Riot au rendu. Sur 250 pages, 81 % passent par là et une
   seule carte avait son score en clair. Inutile de rechercher une voie wikitexte.
@@ -212,8 +217,7 @@ Trois flux, à lancer dans cet ordre : `liquipedia.valorant.tournaments`, puis
 
 Suite prévue : les analyses (joueurs, agents, cartes, veto, manches, puis
 classement des équipes et prédiction avec backtest, faits depuis). Les tables `marts.fct_*`
-existent ; aucun notebook n'est écrit. La voie officielle pour aller plus vite
-serait l'API LiquipediaDB, sur demande approuvée — à déposer par l'auteur.
+existent ; aucun notebook n'est écrit.
 
 ## GRID et le bilan 2026 (2026-12-28)
 
@@ -252,10 +256,9 @@ sombre seulement. Ajouter un jeu : `games.js`.
   saison est la plus récente du circuit principal.
 - **Région** : celle de l'équipe, tous tournois confondus, par la graine
   `valorant_team` (région, abréviation, identifiant GRID). Une équipe absente fait
-  échouer `assert_equipes_toutes_situees`. La ligue chinoise vient de GRID, scores
-  de matchs et de cartes seulement (publication accordée par l'auteur le
-  2026-12-28) ; `fct_series.source_name` la distingue. Partout ailleurs Liquipedia
-  fait foi : ne pas y mêler GRID, chaque match compterait double.
+  échouer `assert_equipes_toutes_situees`. Depuis le 2026-12-28, tous
+  les matchs publiés viennent de Liquipedia, ligue chinoise comprise : GRID ne sert plus
+  qu'aux totaux d'armes et de multi-kills. Contrôle croisé : 143 scores sur 143.
 - **« Plummet » est Summit** : le nom de code qu'emploie GRID jusqu'au 19 juillet
   2026, vérifié sur cinq cartes communes. Traduit en staging.
 - **Rating** maison dans `fct_player_map`, formule au README. Ne jamais le

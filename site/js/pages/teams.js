@@ -6,8 +6,7 @@ import { quote } from "../parameters.js";
 import { asked, SHEETS } from "../lexicon.js";
 import { params, REGIONS, teams, to, where } from "../state.js";
 import { METRICS, playersSql, teamMaps } from "../stats.js";
-import { crest, dataTable, empty, fact, filterBar, listPage, MATCH, matchCard, meter, metricText, nothing, playerLink, more, records, section, splash, teamColor } from "../ui.js";
-import { chineseSeason } from "./players.js";
+import { chinaNote, crest, dataTable, empty, fact, filterBar, listPage, MATCH, matchCard, meter, metricText, more, nothing, playerLink, ratingOf, records, section, splash, teamColor } from "../ui.js";
 
 const letters = (text) => lang === "en" ? (text ?? "").replaceAll("V", "W").replaceAll("D", "L") : text ?? "";
 const form = (text) => h("span", { class: "form", role: "img", "aria-label": t`Derniers matchs, du plus récent : ${letters(text)}` }, [...(text ?? "")].map((letter) => h("i", { class: letter === "V" ? "w" : null }, letters(letter))));
@@ -39,8 +38,7 @@ export async function teamPage(page, team) {
   const bar = await filterBar({ main: ["competition"], among: `SELECT series_key FROM fct_series WHERE ${mine}` }, () => teamPage(page, team));
   const scope = { fiche: true };
   const roster = playersSql({ asked: `team = ${quote(team)}`, least: 0, order: "manches", limit: 12, scope });
-  const chinese = teams.get(team)?.region === "china";
-  const [[record], players, maps, veto, last, league] = await Promise.all([
+  const [[record], players, maps, veto, last] = await Promise.all([
     records(`SELECT count(*) AS matchs, count(*) FILTER (WHERE camp = winning_side) AS gagnes, string_agg(CASE WHEN camp = winning_side THEN 'V' ELSE 'D' END, '' ORDER BY played_at DESC)[:10] AS forme FROM (${SERIES(mine, scope)}) WHERE team = ${quote(team)}`),
     records(roster),
     records(`SELECT map_name, count(*) AS cartes, sum((winner_team = ${quote(team)})::INT) AS gagnees, round(100 * avg((winner_team = ${quote(team)})::INT), 1) AS victoires,
@@ -48,7 +46,6 @@ export async function teamPage(page, team) {
       FROM fct_map WHERE ${where(scope)} AND ${mine} AND map_name IS NOT NULL GROUP BY 1 ORDER BY cartes DESC, victoires DESC`),
     records(`SELECT map_name, count(*) FILTER (WHERE action = 'pick') AS choisie, count(*) FILTER (WHERE action = 'ban') AS interdite FROM fct_veto WHERE ${where(scope)} AND team = ${quote(team)} GROUP BY 1`),
     records(`SELECT ${MATCH} FROM fct_series WHERE ${where(scope)} AND ${mine} ORDER BY played_at DESC LIMIT 9`),
-    chinese ? chineseSeason(team) : null,
   ]);
   const vetoOf = new Map(veto.map((row) => [row.map_name, row]));
   const won = maps.reduce((sum, row) => sum + row.gagnees, 0);
@@ -57,10 +54,10 @@ export async function teamPage(page, team) {
     h("section", { class: "hero", style: `--tint:${teamColor(team)}` }, splash(maps[0]?.map_name ?? "Ascent", { loading: "eager" }), h("div", { class: "inner one" }, h("div", { class: "lead" }, h("div", { class: "row", style: "gap:22px;flex-wrap:nowrap" }, crest(team, 104), h("div", { style: "min-width:0" }, h("p", { class: "muted" }, [REGIONS[teams.get(team)?.region], teams.get(team)?.short_name].filter(Boolean).join(" · ")), h("h1", {}, team))),
       record.matchs ? h("div", { class: "row", style: "gap:24px" }, h("div", { class: "facts" }, fact(`${record.gagnes}-${record.matchs - record.gagnes}`, "matchs"), fact(`${won}-${played - won}`, "cartes")), form(record.forme)) : null))),
     record.matchs ? h("div", { class: "wrap" }, bar,
-      league,
-      !players.length ? null : section(chinese ? t("Joueurs, tournois internationaux") : t("Joueurs"), h("span", { class: "muted small" }, t("Tous ceux alignés, du plus présent au moins présent")), dataTable(players, [
+      teams.get(team)?.region === "china" ? chinaNote("China") : null,
+      !players.length ? null : section(t("Joueurs"), h("span", { class: "muted small" }, t("Tous ceux alignés, du plus présent au moins présent")), dataTable(players, [
         { label: t("Joueur"), cell: (row) => playerLink(row.player, row.nom, row.agent, 40, row.role) }, { key: "cartes", label: t("Cartes"), num: true }, { key: "manches", label: t("Manches"), num: true },
-        ...Object.entries(METRICS).map(([name, metric]) => ({ label: metric.label, title: metric.title, num: true, cell: (row) => metricText(name, row[name], metric) })),
+        ...Object.entries(METRICS).filter(([name]) => players.some((row) => row[name] !== null)).map(([name, metric]) => ({ label: metric.label, title: metric.title, num: true, cell: (row) => name === "rating" ? ratingOf(row) : metricText(name, row[name], metric) })),
       ])),
       section(t("Cartes"), h("span", { class: "muted small" }, t("Victoires, manches d'attaque gagnées, veto")), h("div", { class: "tiles", style: "--min:240px" }, maps.map((row) => h("a", { class: "tile map", href: to("carte", row.map_name) }, splash(row.map_name), h("h3", {}, row.map_name),
         h("div", { class: "facts" }, fact(t`${format(row.victoires)} %`, `${row.gagnees}-${row.cartes - row.gagnees}`), fact(t`${format(row.attaque)} %`, "attaque"), vetoOf.has(row.map_name) ? fact(`${vetoOf.get(row.map_name).choisie} / ${vetoOf.get(row.map_name).interdite}`, t("choisie / interdite")) : null), meter(row.victoires, teamColor(team)))))),

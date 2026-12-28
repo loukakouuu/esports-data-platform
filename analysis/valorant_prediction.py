@@ -153,7 +153,7 @@ class Model:
         """Rating moyen du dernier cinq aligné, d'après les seuls matchs appris.
 
         Il est neutre, à 1, dès qu'un match de l'équipe est sans feuille. C'est le cas
-        de la ligue chinoise : ses équipes n'ont de feuille que face aux meilleures du
+        de la ligue chinoise : ses équipes n'ont de feuille complète que face aux meilleures du
         monde, et les plus fortes seraient pénalisées d'y être allées.
 
         La formule est celle de `fct_player_map`. La colonne publiée ne convient

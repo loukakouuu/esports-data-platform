@@ -56,10 +56,12 @@ class Report:
         order: str,
         where: str = "true",
         minimum: int = MIN_ROUNDS,
+        rounds: str = "rounds_with_openings",
     ) -> str:
+        """`rounds` : les manches dont la statistique est connue, qui font le seuil."""
         found = self.rows(
-            f"SELECT player_name, last_team, main_agent, rounds_played, {columns} "
-            f"FROM marts.agg_player_season WHERE {SCOPE} AND rounds_played >= {minimum} "
+            f"SELECT player_name, last_team, main_agent, {rounds}, {columns} "
+            f"FROM marts.agg_player_season WHERE {SCOPE} AND {rounds} >= {minimum} "
             f"AND {where} ORDER BY {order}, player LIMIT {TOP}"
         )
         numbered = [(rank, *row) for rank, row in enumerate(found, start=1)]
@@ -292,6 +294,7 @@ Ils meurent le moins souvent :
                 ("Morts par manche", "K/D"),
                 "round(deaths_per_round, 3), round(kd_ratio, 2)",
                 "deaths_per_round",
+                rounds="rounds_played",
             )
         }
 
@@ -324,8 +327,11 @@ Meilleurs ACS :
 {
             self.ranking(
                 ("ACS", "ADR", "K/D"),
-                "round(acs, 1), round(adr, 1), round(kd_ratio, 2)",
+                # Un ADR connu sur une poignée de manches n'est pas celui de la saison.
+                "round(acs, 1), CASE WHEN 2 * rounds_with_openings >= rounds_played "
+                "THEN round(adr, 1)::VARCHAR ELSE '-' END, round(kd_ratio, 2)",
                 "acs DESC",
+                rounds="rounds_played",
             )
         }
 
@@ -350,11 +356,14 @@ en gagne **{attack} %**.
 ## Ce qui manque
 
 - **L'ordre des morts** après la première, et **les tirs manqués**.
+- **La ligue chinoise à moitié.** Liquipedia en donne les kills, les morts et l'ACS,
+  pas les dégâts ni les duels d'ouverture : ses joueurs ne figurent dans ces derniers
+  classements que s'ils ont assez joué ailleurs.
 - **Deux périmètres.** Le Sheriff et les survivants viennent de GRID ; tout le
   reste, de Liquipedia. Aucune des deux sources ne couvre toute la saison, et les
   totaux de l'une ne se comparent pas à ceux de l'autre.
 
-Liquipedia — un match « désigné » mais non lu n'a pas de page sur le wiki :
+Liquipedia — les matchs lus, sur ceux que la page du tournoi désigne :
 
 {self.coverage()}
 

@@ -17,9 +17,12 @@ export const METRICS = {
 };
 
 const mean = (name, digits = 1) => `round(sum(${name} * rounds_played) / sum(rounds_played) FILTER (WHERE ${name} IS NOT NULL), ${digits})`;
-export const RATES = `count(*) AS cartes, sum(rounds_played) AS manches, ${mean("rating", 2)} AS rating, ${mean("acs")} AS acs, round(sum(kills) / nullif(sum(deaths), 0), 2) AS kd,
-  ${mean("adr")} AS adr, ${mean("kast_pct")} AS kast, ${mean("headshot_pct")} AS hs,
-  round(100 * sum(first_kills) / sum(rounds_played), 1) AS fk, round(100 * sum(first_deaths) / sum(rounds_played), 1) AS fd,
+// La ligue chinoise n'a ni dégâts, ni KAST, ni duels d'ouverture. Un taux qui couvrirait
+// moins de la moitié des manches affichées passerait pour celui de la saison : on le tait.
+const known = (name, value) => `CASE WHEN 2 * sum(rounds_played) FILTER (WHERE ${name} IS NOT NULL) >= sum(rounds_played) THEN ${value} END`;
+const per100 = (name) => known(name, `round(100 * sum(${name}) / sum(rounds_played) FILTER (WHERE ${name} IS NOT NULL), 1)`);
+export const RATES = `count(*) AS cartes, sum(rounds_played) AS manches, ${mean("rating", 2)} AS rating, bool_or(rating_estimated) AS estime, ${mean("acs")} AS acs, round(sum(kills) / nullif(sum(deaths), 0), 2) AS kd,
+  ${known("adr", mean("adr"))} AS adr, ${known("kast_pct", mean("kast_pct"))} AS kast, ${known("headshot_pct", mean("headshot_pct"))} AS hs, ${per100("first_kills")} AS fk, ${per100("first_deaths")} AS fd,
   round(100 * avg(won_map::INT), 1) AS victoires`;
 
 // Le rôle d'un joueur : celui de plus de la moitié de ses cartes, sinon il est polyvalent.
@@ -40,7 +43,7 @@ export function playersSql({ use = [], order = "rating", desc = true, limit = 10
     JOIN feuilles ON feuilles.map_key = manche.map_key AND feuilles.player = manche.clutch_player GROUP BY 1),
   lignes AS (SELECT player, arg_max(player_name, played_at) AS nom, arg_max(team, played_at) AS equipe, mode(agent) AS agent, ${roleSql()} AS role,
     list_slice(list(DISTINCT agent), 1, 3) AS agents, ${RATES} FROM feuilles GROUP BY player)
-  SELECT lignes.* EXCLUDE (agents), coalesce(clutchs, 0) AS clutchs${rank ? `, ${Object.keys(METRICS).map((name) => `percent_rank() OVER (ORDER BY ${name} ${name === "fd" ? "DESC" : ""}) AS p_${name}`).join(", ")}` : ""}
+  SELECT lignes.* EXCLUDE (agents), CASE WHEN fk IS NOT NULL THEN coalesce(clutchs, 0) END AS clutchs${rank ? `, ${Object.keys(METRICS).map((name) => `percent_rank() OVER (ORDER BY ${name} ${name === "fd" ? "DESC" : ""} NULLS FIRST) AS p_${name}`).join(", ")}` : ""}
   FROM lignes LEFT JOIN clutchs USING (player)
   WHERE manches >= ${minimum} ORDER BY ${metric} ${desc ? "DESC" : "ASC"} NULLS LAST, nom LIMIT ${limit}`;
 }

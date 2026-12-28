@@ -5,11 +5,8 @@
 
 with maps as (
 
-    -- Pour la ligue chinoise, GRID ne remplit que le score et les camps ;
-    -- le reste des colonnes y est inconnu, donc nul.
+    -- Pour la ligue chinoise, durée et statistiques d'équipe sont inconnues, donc nulles.
     select *, 'liquipedia' as source_name from {{ ref('stg_liquipedia__match_maps') }}
-    union all by name
-    select * from {{ ref('stg_grid__league_maps') }}
 
 ),
 

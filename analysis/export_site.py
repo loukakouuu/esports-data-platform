@@ -5,9 +5,8 @@
 
 Les deux sources n'ont pas le même statut. Liquipedia est sous CC-BY-SA : ses
 tables sortent en entier, avec attribution. GRID ne publie pas ses conditions de
-redistribution : l'export public n'en donne que des totaux par joueur et, sur
-décision de l'auteur, les scores de la ligue chinoise que Liquipedia n'a pas
-donnés. Le détail manche par manche reste sur la machine qui l'a collecté.
+redistribution : l'export public n'en donne que des totaux par joueur. Le détail
+manche par manche reste sur la machine qui l'a collecté.
 """
 
 from __future__ import annotations
@@ -61,17 +60,20 @@ NOTES = {
     "player_key": "Identité du joueur chez GRID, arbitrée par le projet",
     "player_name": "Pseudo affiché",
     "rounds_played": "Manches jouées",
+    "rounds_with_openings": "Manches dont on connaît le premier kill et la première mort",
     "rounds_with_hit": "Manches où l'arme a touché au moins une fois",
     "points_kind": "vct pour les points de championnat, ewc pour les points de club",
     "prize_usd": "Gain de chaque équipe à cette place, en dollars",
     "qualifies_for": "Tournois où la place envoie, séparés par un point-virgule",
     "quadra_kills": "Manches à quatre kills",
     "rating": "Rating du projet : 1,00 pour le joueur moyen de son circuit",
+    "rating_estimated": "Vrai quand le Rating est estimé, faute de KAST, dégâts et duels",
+    "rating_from_basics": "Rating estimé d'après kills, morts, assistances et ACS seuls",
     "region": "Ligue régionale de l'équipe : americas, emea, pacific ou china",
     "season": "Année de début du tournoi",
     "series_key": "Identifiant d'une rencontre (Bo1, Bo3 ou Bo5)",
     "side": "Camp 1 ou 2 de la feuille de match ; attaque ou défense chez GRID",
-    "source_name": "liquipedia, ou grid pour la ligue chinoise",
+    "source_name": "Source du match : liquipedia",
     "tier_rank": "Niveau du tournoi : 1 pour l'élite, 5 pour l'amateur",
     "tournament_name": "Compétition",
     "triple_kills": "Manches à trois kills",
@@ -142,21 +144,21 @@ EXPORTS = (
     Export(
         "fct_series",
         LIQUIPEDIA,
-        "Une rencontre par ligne : équipes, score en cartes, vainqueur. "
-        "La ligue chinoise vient de GRID, voir source_name.",
+        "Une rencontre par ligne : équipes, score en cartes, vainqueur.",
         _with_tournament("fct_series"),
     ),
     Export(
         "fct_map",
         LIQUIPEDIA,
         "Une carte jouée par ligne : score, camps, veto, statistiques d'équipe. "
-        "Ligue chinoise d'après GRID : score et camps seulement.",
+        "Ligue chinoise sans durée ni statistiques d'équipe.",
         _with_tournament("fct_map"),
     ),
     Export(
         "fct_player_map",
         LIQUIPEDIA,
-        "La feuille d'un joueur sur une carte.",
+        "La feuille d'un joueur sur une carte. Ligue chinoise sans KAST, dégâts ni duels "
+        "d'ouverture, et donc au Rating estimé.",
         _with_tournament("fct_player_map"),
     ),
     Export(

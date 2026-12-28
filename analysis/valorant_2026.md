@@ -1,8 +1,8 @@
 # Valorant 2026 : le bilan du S-Tier
 
-VCT, Masters, Champions et Esports World Cup : **556 matchs, 1425 cartes,
-30365 manches**. Les Game Changers, circuit distinct, ne sont pas mêlés aux
-classements. Ceux-ci retiennent les 202 joueurs à 500 manches ou plus.
+VCT, Masters, Champions et Esports World Cup : **719 matchs, 1848 cartes,
+39308 manches**. Les Game Changers, circuit distinct, ne sont pas mêlés aux
+classements. Ceux-ci retiennent les 263 joueurs à 500 manches ou plus.
 
 Fichier produit par `analysis/valorant_season.py` ; ne pas l'éditer à la main.
 
@@ -59,7 +59,7 @@ duelliste moins d'une manche sur quatre :
 | 5 | Saadhak | KRÜ Esports | Omen | 918 | 100 | 10.9 | 43.2 |
 | 6 | f0rsakeN | Paper Rex | Omen | 2525 | 274 | 10.9 | 48.2 |
 | 7 | Foxy9 | VARREL | Viper | 667 | 72 | 10.8 | 55.3 |
-| 8 | crazyguy | Rex Regum Qeon | Sova | 1447 | 152 | 10.5 | 39.2 |
+| 8 | crazyguy | Rex Regum Qeon | Omen | 1447 | 152 | 10.5 | 39.2 |
 | 9 | tex | MIBR | Cypher | 1477 | 154 | 10.4 | 46.9 |
 | 10 | Yong | DRX | Cypher | 866 | 89 | 10.3 | 50.6 |
 
@@ -167,16 +167,16 @@ Meilleurs ACS :
 
 | # | Joueur | Équipe | Agent | Manches | ACS | ADR | K/D |
 |---|---|---|---|---|---|---|---|
-| 1 | Primmie | FULL SENSE | Jett | 1408 | 251.3 | 159.1 | 1.28 |
-| 2 | marteen | Gentle Mates | Phoenix | 1581 | 248.7 | 162.6 | 1.28 |
-| 3 | OXY | Cloud9 | Neon | 1011 | 245.6 | 153.2 | 1.13 |
-| 4 | Meiy | DetonatioN FocusMe | Jett | 1290 | 243.2 | 153.0 | 1.19 |
-| 5 | t3xture | Gen.G Esports | Chamber | 1464 | 242.8 | 152.5 | 1.23 |
-| 6 | Zeus | Team Secret | Neon | 671 | 238.1 | 151.8 | 1.1 |
-| 7 | dgzin | Evil Geniuses | Neon | 1156 | 235.1 | 148.2 | 1.13 |
-| 8 | Alfajer | Fnatic | Cypher | 1454 | 232.9 | 153.3 | 1.15 |
-| 9 | lukxo | LOUD | Chamber | 1737 | 232.0 | 150.3 | 1.23 |
-| 10 | HYUNMIN | DRX | Phoenix | 1443 | 227.8 | 149.9 | 1.07 |
+| 1 | swagzor | Nova Esports | Neon | 887 | 252.9 | - | 1.15 |
+| 2 | Primmie | FULL SENSE | Jett | 1408 | 251.3 | 159.1 | 1.28 |
+| 3 | marteen | Gentle Mates | Phoenix | 1581 | 248.7 | 162.6 | 1.28 |
+| 4 | OXY | Cloud9 | Neon | 1011 | 245.6 | 153.2 | 1.13 |
+| 5 | Splash | TYLOO | Neon | 1785 | 244.5 | - | 1.13 |
+| 6 | Meiy | DetonatioN FocusMe | Jett | 1290 | 243.2 | 153.0 | 1.19 |
+| 7 | t3xture | Gen.G Esports | Chamber | 1464 | 242.8 | 152.5 | 1.23 |
+| 8 | Zeus | Team Secret | Neon | 671 | 238.1 | 151.8 | 1.1 |
+| 9 | ZmjjKK | EDward Gaming | Jett | 1986 | 235.6 | - | 1.13 |
+| 10 | dgzin | Evil Geniuses | Neon | 1156 | 235.1 | 148.2 | 1.13 |
 
 ## Le Sheriff
 
@@ -218,44 +218,47 @@ en gagne **51.0 %**.
 
 | Agent | Présence par équipe et par carte (%) | Cartes gagnées (%) |
 |---|---|---|
-| Omen | 63.5 | 49.7 |
-| Neon | 59.3 | 51.7 |
-| Sova | 47.1 | 49.9 |
-| Viper | 40.9 | 49.8 |
-| Fade | 37.2 | 50.8 |
-| Cypher | 28.5 | 50.2 |
-| Phoenix | 25.3 | 53.1 |
-| Astra | 22.3 | 47.6 |
-| Raze | 21.2 | 49.9 |
-| Yoru | 19.7 | 51.2 |
+| Omen | 64.9 | 49.7 |
+| Neon | 59.1 | 50.7 |
+| Sova | 45.1 | 49.6 |
+| Viper | 41.7 | 49.4 |
+| Fade | 36.1 | 50.4 |
+| Cypher | 29.8 | 50.5 |
+| Phoenix | 23.5 | 53.2 |
+| Waylay | 21.6 | 49.2 |
+| Astra | 21.2 | 47.9 |
+| Raze | 20.7 | 50.1 |
 
 ## Ce qui manque
 
 - **L'ordre des morts** après la première, et **les tirs manqués**.
+- **La ligue chinoise à moitié.** Liquipedia en donne les kills, les morts et l'ACS,
+  pas les dégâts ni les duels d'ouverture : ses joueurs ne figurent dans ces derniers
+  classements que s'ils ont assez joué ailleurs.
 - **Deux périmètres.** Le Sheriff et les survivants viennent de GRID ; tout le
   reste, de Liquipedia. Aucune des deux sources ne couvre toute la saison, et les
   totaux de l'une ne se comparent pas à ceux de l'autre.
 
-Liquipedia — un match « désigné » mais non lu n'a pas de page sur le wiki :
+Liquipedia — les matchs lus, sur ceux que la page du tournoi désigne :
 
 | Tournoi | Début | Matchs lus | Matchs désignés |
 |---|---|---|---|
 | VCT 2026: Americas Kickoff | 2026-01-15 | 30 | 30 |
 | VCT 2026: EMEA Kickoff | 2026-01-20 | 30 | 30 |
-| VCT 2026: China Kickoff | 2026-01-22 | 0 | 30 |
+| VCT 2026: China Kickoff | 2026-01-22 | 30 | 30 |
 | VCT 2026: Pacific Kickoff | 2026-01-22 | 30 | 30 |
 | VALORANT Masters Santiago 2026 | 2026-02-28 | 24 | 24 |
-| VCT 2026: China Stage 1 | 2026-03-31 | 0 | 48 |
+| VCT 2026: China Stage 1 | 2026-03-31 | 48 | 48 |
 | VCT 2026: EMEA Stage 1 | 2026-04-01 | 42 | 42 |
 | VCT 2026: Pacific Stage 1 | 2026-04-03 | 42 | 42 |
 | VCT 2026: Americas Stage 1 | 2026-04-10 | 42 | 42 |
 | Esports World Cup 2026: EMEA Qualifier | 2026-05-11 | 16 | 16 |
 | Esports World Cup 2026: Pacific Qualifier | 2026-05-11 | 17 | 17 |
 | Esports World Cup 2026: Americas Qualifier | 2026-05-12 | 17 | 17 |
-| Esports World Cup 2026: China Qualifier | 2026-05-12 | 0 | 19 |
+| Esports World Cup 2026: China Qualifier | 2026-05-12 | 19 | 19 |
 | VALORANT Masters London 2026 | 2026-06-06 | 24 | 24 |
 | Esports World Cup 2026 | 2026-07-02 | 28 | 28 |
-| VCT 2026: China Stage 2 | 2026-07-09 | 0 | 66 |
+| VCT 2026: China Stage 2 | 2026-07-09 | 66 | 66 |
 | VCT 2026: EMEA Stage 2 | 2026-07-15 | 60 | 60 |
 | VCT 2026: Americas Stage 2 | 2026-07-16 | 60 | 60 |
 | VCT 2026: Pacific Stage 2 | 2026-07-16 | 60 | 60 |

@@ -55,10 +55,23 @@ totals as (
         cast(sum(player_maps.first_deaths) as integer) as first_deaths,
         cast(coalesce(sum(clutches.clutches_won), 0) as integer) as clutches_won,
 
+        -- Une feuille chinoise n'a ni ADR ni duels d'ouverture : chaque taux ne se
+        -- rapporte qu'aux manches où son compte est connu.
+        cast(coalesce(sum(player_maps.rounds_played) filter (
+            where player_maps.first_deaths is not null
+        ), 0) as integer) as rounds_with_openings,
+        sum(player_maps.deaths) filter (
+            where player_maps.first_deaths is not null
+        ) as deaths_with_openings,
+
         sum(player_maps.acs * player_maps.rounds_played)
-            / nullif(sum(player_maps.rounds_played), 0) as acs,
+            / nullif(sum(player_maps.rounds_played) filter (
+                where player_maps.acs is not null
+            ), 0) as acs,
         sum(player_maps.adr * player_maps.rounds_played)
-            / nullif(sum(player_maps.rounds_played), 0) as adr,
+            / nullif(sum(player_maps.rounds_played) filter (
+                where player_maps.adr is not null
+            ), 0) as adr,
 
         -- Un duelliste entre le premier : ses premières morts font partie du
         -- rôle. Cette part permet de ne pas le comparer à un contrôleur.
@@ -79,17 +92,17 @@ totals as (
 final as (
 
     select
-        *,
+        * exclude (deaths_with_openings),
         kills / nullif(deaths, 0) as kd_ratio,
-        first_deaths / nullif(rounds_played, 0) as first_death_rate,
-        first_kills / nullif(rounds_played, 0) as first_kill_rate,
+        first_deaths / nullif(rounds_with_openings, 0) as first_death_rate,
+        first_kills / nullif(rounds_with_openings, 0) as first_kill_rate,
         first_kills / nullif(first_kills + first_deaths, 0) as opening_duel_win_rate,
         deaths / nullif(rounds_played, 0) as deaths_per_round,
         -- Parmi ses morts, combien ont ouvert la manche. La source ne donne pas
         -- l'ordre des morts suivantes : c'est ce qui s'approche le plus de
         -- « meurt tôt » ou « meurt tard ».
-        first_deaths / nullif(deaths, 0) as first_death_share,
-        clutches_won / nullif(rounds_played, 0) as clutch_rate
+        first_deaths / nullif(deaths_with_openings, 0) as first_death_share,
+        clutches_won / nullif(rounds_with_openings, 0) as clutch_rate
     from totals
 
 )

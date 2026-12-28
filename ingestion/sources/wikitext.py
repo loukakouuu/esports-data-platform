@@ -57,11 +57,31 @@ def find_template(wikitext: str, name: str) -> str | None:
     referme pas celui qui l'englobe.
     """
     wikitext = strip_comments(wikitext)
-    marker = "{{" + name.lower()
-    start = wikitext.lower().find(marker)
-    if start < 0:
-        return None
+    start = wikitext.lower().find("{{" + name.lower())
+    return _body_at(wikitext, start) if start >= 0 else None
 
+
+def find_templates(wikitext: str, name: str) -> list[str]:
+    """Rend le corps de chaque modèle `{{name|...}}`, dans l'ordre de la page.
+
+    Le nom est pris en entier : « Match » ne ramène pas « Matchlist ». Un modèle
+    imbriqué dans un autre du même nom n'est pas rendu à part.
+    """
+    wikitext = strip_comments(wikitext)
+    pattern = re.compile(r"\{\{\s*" + re.escape(name) + r"\s*(?=\||\}\})", re.IGNORECASE)
+    bodies = []
+    position = 0
+    while found := pattern.search(wikitext, position):
+        body = _body_at(wikitext, found.start())
+        if body is None:
+            break
+        bodies.append(body)
+        position = found.start() + len(body) + 4
+    return bodies
+
+
+def _body_at(wikitext: str, start: int) -> str | None:
+    """Le corps du modèle qui s'ouvre à `start`, jusqu'à l'accolade qui le referme."""
     depth = 0
     index = start
     while index < len(wikitext):

@@ -51,13 +51,14 @@ typed as (
         {% for side in [1, 2] %}
         {% for role in ['atk', 'def'] %}
         -- `lambda x:` et non `x ->` : la flèche se confondrait avec celle du JSON.
-        coalesce(list_sum(list_transform(
+        -- Sans mi-temps relevées, le compte par camp est inconnu, pas nul.
+        case when json_array_length(carte -> 'halves' -> 0) > 0 then coalesce(list_sum(list_transform(
             list_filter(
                 cast(carte -> 'halves' -> {{ side - 1 }} as json[]),
                 lambda half: (half ->> 'side') = '{{ role }}'
             ),
             lambda half: cast(half ->> 'rounds' as integer)
-        )), 0) as side_{{ side }}_{{ role }}_rounds,
+        )), 0) end as side_{{ side }}_{{ role }}_rounds,
         {% endfor %}
         {% endfor %}
 

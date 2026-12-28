@@ -7,7 +7,7 @@ import { t } from "../i18n.js";
 import { quote } from "../parameters.js";
 import { images, params, shortName, to, where } from "../state.js";
 import { METRICS, playersSql, teamMaps } from "../stats.js";
-import { agentColor, agentIcon, chinaNote, crest, dataTable, empty, fact, filterBar, MATCH, matchCard, metricText, more, playerLink, rating, records, regionPills, section, splash, teamColor, teamLink } from "../ui.js";
+import { agentColor, agentIcon, chinaNote, crest, dataTable, empty, fact, filterBar, MATCH, matchCard, metricText, more, playerLink, ratingOf, records, regionPills, section, splash, teamColor, teamLink } from "../ui.js";
 
 const ENDINGS = `CASE outcome WHEN 'Enemy eliminated' THEN ${quote(t("Équipe éliminée"))} WHEN 'Spike detonated' THEN ${quote(t("Spike explosé"))} WHEN 'Spike defused' THEN ${quote(t("Spike désamorcé"))} ELSE ${quote(t("Temps écoulé"))} END`;
 
@@ -18,9 +18,9 @@ export async function mapPage(page, name) {
   const facts = `${where()} AND ${here}`;
   const sheets = `${where({ sheet: true })} AND ${here}`;
   const [[total], [veto], agents, comps, players, teams, best, last, endings, bar] = await Promise.all([
-    records(`SELECT count(*) AS cartes, round(100 * sum(side_1_atk_rounds + side_2_atk_rounds) / sum(rounds_played), 1) AS attaque, round(100 * avg(went_to_overtime::INT), 1) AS prolongation, round(avg(duration_seconds) / 60) AS duree, round(avg(rounds_played), 1) AS manches FROM fct_map WHERE ${facts}`),
+    records(`SELECT count(*) AS cartes, round(100 * sum(side_1_atk_rounds + side_2_atk_rounds) / sum(rounds_played) FILTER (WHERE side_1_atk_rounds IS NOT NULL), 1) AS attaque, round(100 * avg(went_to_overtime::INT), 1) AS prolongation, round(avg(duration_seconds) / 60) AS duree, round(avg(rounds_played), 1) AS manches FROM fct_map WHERE ${facts}`),
     records(`SELECT count(*) FILTER (WHERE action = 'pick') AS choisie, count(*) FILTER (WHERE action = 'ban') AS interdite FROM fct_veto WHERE ${facts}`),
-    records(`SELECT agent, round(100 * count(*) / (SELECT count(DISTINCT (map_key, team)) FROM fct_player_map WHERE ${sheets}), 1) AS presence, round(100 * avg(won_map::INT), 1) AS victoires, round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating
+    records(`SELECT agent, round(100 * count(*) / (SELECT count(DISTINCT (map_key, team)) FROM fct_player_map WHERE ${sheets}), 1) AS presence, round(100 * avg(won_map::INT), 1) AS victoires, round(sum(rating * rounds_played) / sum(rounds_played) FILTER (WHERE rating IS NOT NULL), 2) AS rating
       FROM fct_player_map WHERE ${sheets} AND agent IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 3 DESC LIMIT 10`),
     records(`WITH compos AS (SELECT map_key, team, bool_or(won_map) AS gagnee, string_agg(agent, '|' ORDER BY agent) AS compo FROM fct_player_map WHERE ${sheets} AND agent IS NOT NULL AND team IS NOT NULL GROUP BY 1, 2 HAVING count(*) = 5),
       parts AS (SELECT compo, team, count(*) AS n, sum(gagnee::INT) AS w FROM compos GROUP BY 1, 2)
@@ -28,7 +28,7 @@ export async function mapPage(page, name) {
     records(playersSql({ asked: here, limit: 12 })),
     records(`WITH f AS (${teamMaps({ asked: here })})
       SELECT team, count(*) AS cartes, sum(won_map::INT) AS gagnees, round(100 * avg(won_map::INT), 1) AS victoires FROM f GROUP BY 1 HAVING count(*) >= (SELECT 0.25 * max(n) FROM (SELECT count(*) AS n FROM f GROUP BY team)) ORDER BY 4 DESC, 2 DESC LIMIT 8`),
-    records(`SELECT player, player_name, team, agent, rating, acs, kills, deaths, series_key, tournament_name FROM fct_player_map WHERE ${sheets} ORDER BY rating DESC NULLS LAST LIMIT 6`),
+    records(`SELECT player, player_name, team, agent, rating, rating_estimated AS estime, acs, kills, deaths, series_key, tournament_name FROM fct_player_map WHERE ${sheets} ORDER BY rating DESC NULLS LAST LIMIT 6`),
     records(`SELECT ${MATCH} FROM fct_series WHERE ${where()} AND series_key IN (SELECT series_key FROM fct_map WHERE ${here}) ORDER BY played_at DESC LIMIT 6`),
     query(`SELECT ${ENDINGS} AS fin, round(100 * count(*) / sum(count(*)) OVER (), 1) AS part FROM fct_round WHERE ${facts} AND outcome IS NOT NULL GROUP BY 1 ORDER BY 2 DESC`),
     filterBar({ main: ["competition"] }, again),
@@ -56,7 +56,7 @@ export async function mapPage(page, name) {
         h("span", { class: "n" }, String(index + 1)), crest(row.team, 36), h("span", { style: "min-width:0" }, h("strong", {}, row.team), h("small", {}, `${row.gagnees}-${row.cartes - row.gagnees}`)), h("span", { class: "v" }, t`${format(row.victoires)} %`))))))),
     !best.length ? null : h("div", { class: "duo" },
       section(t("Plus gros matchs"), h("span", { class: "muted small" }, t("Rating sur une seule carte")), h("ol", { class: "rank" }, best.map((row, index) => h("li", {}, h("a", { href: to("match", row.series_key), style: "--w:0%" },
-        h("span", { class: "n" }, String(index + 1)), agentIcon(row.agent, 36), h("span", { style: "min-width:0" }, h("strong", {}, row.player_name), h("small", {}, `${row.kills}/${row.deaths}, ACS ${format(row.acs)}, ${shortName(row.tournament_name)}`)), h("span", { class: "v" }, rating(row.rating))))))),
+        h("span", { class: "n" }, String(index + 1)), agentIcon(row.agent, 36), h("span", { style: "min-width:0" }, h("strong", {}, row.player_name), h("small", {}, `${row.kills}/${row.deaths}, ACS ${format(row.acs)}, ${shortName(row.tournament_name)}`)), h("span", { class: "v" }, ratingOf(row))))))),
       section(t("Comment finissent les manches"), null, h("div", { class: "card" }, chart))),
     section(t("Derniers matchs"), more(t("Tous"), to("matchs", null, { carte: name, competition: params.competition })), h("div", { class: "matches" }, last.map(matchCard)))));
   if (best.length) draw(chart, endings, { type: "bar", x: "fin", y: "part", unite: "%" });

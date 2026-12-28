@@ -56,6 +56,16 @@ sources:
           - name: status
             data_tests: [not_null]
 
+      - name: liquipedia_embedded_matches
+        description: >
+          Matchs sans page à eux, saisis dans la page de leur tournoi : la ligue
+          chinoise. Ni KAST, ni dégâts, ni duels d'ouverture, ni manches.
+        columns:
+          - name: page_title
+            data_tests: [not_null]
+          - name: status
+            data_tests: [not_null]
+
       - name: grid_series
         description: Rencontres Valorant listées par GRID, tous circuits confondus.
         columns:

@@ -7,7 +7,7 @@ import { openSearch } from "../search.js";
 import { images, season, shortName, to, where } from "../state.js";
 import { phases, podium } from "../tournament.js";
 import { METRICS, playersSql, teamMaps } from "../stats.js";
-import { agentColor, agentIcon, crest, day, empty, fact, MATCH, matchCard, meter, metricText, more, picture, records, regionPills, section, splash, teamColor } from "../ui.js";
+import { agentColor, agentIcon, crest, day, empty, fact, MATCH, matchCard, meter, metricText, more, picture, ratingOf, records, regionPills, section, splash, teamColor } from "../ui.js";
 
 // Affiché sans attendre la base : seules les images et le compte des tournois servent.
 export function picker(page, counts) {
@@ -37,7 +37,7 @@ async function titles() {
 function leaders(rows, metric) {
   if (!rows.length) return empty(t("Aucun joueur sur cette période."));
   const [first, ...rest] = rows;
-  const shown = (row) => metricText(metric, row[metric], METRICS[metric]);
+  const shown = (row) => metric === "rating" ? ratingOf(row) : metricText(metric, row[metric], METRICS[metric]);
   const top = Math.max(...rows.map((row) => row[metric]));
   const portrait = images.agents[first.agent]?.portrait;
   return h("div", { class: "leaders" },
@@ -53,7 +53,7 @@ export async function home(page) {
     records(`SELECT count(*) AS cartes, sum(rounds_played) AS manches, count(DISTINCT series_key) AS matchs FROM fct_map WHERE ${where()}`),
     records(`SELECT ${MATCH} FROM fct_series WHERE ${where()} ORDER BY played_at DESC LIMIT 3`),
     titles(),
-    records(`SELECT map_name, count(*) AS cartes, round(100 * sum(side_1_atk_rounds + side_2_atk_rounds) / sum(rounds_played), 1) AS attaque FROM fct_map WHERE ${where()} AND map_name IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 6`),
+    records(`SELECT map_name, count(*) AS cartes, round(100 * sum(side_1_atk_rounds + side_2_atk_rounds) / sum(rounds_played) FILTER (WHERE side_1_atk_rounds IS NOT NULL), 1) AS attaque FROM fct_map WHERE ${where()} AND map_name IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 6`),
     records(`WITH f AS (${teamMaps()})
       SELECT team, count(*) AS cartes, round(100 * avg(won_map::INT), 1) AS victoires FROM f GROUP BY 1 HAVING count(*) >= (SELECT 0.25 * max(n) FROM (SELECT count(*) AS n FROM f GROUP BY team)) ORDER BY 3 DESC, 2 DESC LIMIT 8`),
     records(`SELECT agent, round(100 * count(*) / (SELECT count(DISTINCT (map_key, team)) FROM fct_player_map WHERE ${where({ sheet: true })}), 1) AS presence FROM fct_player_map WHERE ${where({ sheet: true })} AND agent IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 6`),

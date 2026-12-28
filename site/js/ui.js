@@ -73,9 +73,11 @@ export const fact = (value, label) => h("div", {}, h("b", {}, value), h("span", 
 export const meter = (share, color) => h("div", { class: "bar", style: `--w:${Math.max(0, Math.min(100, share))}%${color ? `;--k:${color}` : ""}` }, h("i"));
 export const empty = (text = t("Rien ne correspond à ces filtres.")) => h("p", { class: "state" }, text);
 
-export const rating = (value) => value === null || value === undefined ? "–" : h("span", { class: value >= 1.1 ? "win" : value < 0.9 ? "loss" : null }, value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+// Un Rating estimé se lit « ≈ 1,05 » : voir chinaNote.
+export const rating = (value, estimated = false) => value === null || value === undefined ? "–" : h("span", { class: value >= 1.1 ? "win" : value < 0.9 ? "loss" : null, title: estimated ? t("Estimé pour la ligue chinoise, d'après kills, morts, assistances et ACS") : null }, `${estimated ? "≈ " : ""}${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+export const ratingOf = (row) => rating(row.rating, row.estime);
 export const metricText = (name, value, metric) => name === "rating" ? rating(value) : value === null || value === undefined ? "–" : (metric?.digits ? value.toLocaleString(locale, { minimumFractionDigits: metric.digits }) : format(value)) + (metric?.unit ?? "");
-export const chinaNote = () => params.region === "china" || /China/.test(params.competition ?? "") ? h("p", { class: "note" }, t("De la ligue chinoise, GRID nous donne les scores, pas les feuilles de match : ici, joueurs, agents et veto ne comptent que les tournois internationaux.")) : null;
+export const chinaNote = (name = params.competition ?? "") => params.region === "china" || /China/.test(name) ? h("p", { class: "note" }, t("Ligue chinoise : Liquipedia n'y relève ni KAST, ni dégâts, ni duels d'ouverture, ni clutchs. Le Rating est donc estimé (≈) d'après les kills, les morts, les assistances et l'ACS, à 0,05 près en moyenne sur une carte et 0,01 sur une saison.")) : null;
 
 // Les tournois par famille, les rendez-vous mondiaux d'abord.
 export const CIRCUITS = { international: t("Internationaux"), ...REGIONS, gc: "Game Changers" };

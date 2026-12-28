@@ -29,7 +29,7 @@ quotas et fraîcheurs distincts. Les réconcilier est le cœur du travail.
 
 | Source | Couverture | Contraintes |
 |---|---|---|
-| [Liquipedia (API MediaWiki)](https://liquipedia.net/api-terms-of-use) | Tous titres | API réservée en principe à l'édition du wiki (voir plus bas) · CC-BY-SA 3.0 · 1 req/2 s (30 s pour `action=parse`) · `User-Agent` identifiant avec contact · gzip requis |
+| [Liquipedia (API MediaWiki)](https://liquipedia.net/api-terms-of-use) | Tous titres | usage hors édition du wiki non pris en charge (voir plus bas) · CC-BY-SA 3.0 · 1 req/2 s (30 s pour `action=parse`) · `User-Agent` identifiant avec contact · gzip requis |
 | [OpenDota](https://www.opendota.com/api-keys) | Dota 2 | 50 000 appels/mois · 60 req/min |
 | [BALLDONTLIE](https://cs.balldontlie.io/) | Counter-Strike 2 | Clé requise · **matchs réservés au palier payant** · [spécification OpenAPI](https://www.balldontlie.io/openapi/cs.yml) |
 
@@ -38,7 +38,7 @@ l'offre gratuite Riot Games Open Access : GraphQL, clé sur inscription, vingt
 listes et six états de rencontre par minute. Elle seule donne l'arme de chaque
 kill et les survivants de chaque manche. Aucune réponse de GRID n'est versée au
 dépôt : ses conditions de redistribution ne sont pas publiées. Le bilan et le
-site n'en donnent que des totaux par joueur, et les scores de la ligue chinoise.
+site n'en donnent que des totaux par joueur.
 
 Les trois se ressemblent si peu que le noyau ne peut pas les supposer
 semblables : JSON contre wikitexte, identifiant décroissant contre jeton de
@@ -87,16 +87,17 @@ explicitement signalés comme tels.
 
 L'accès à Liquipedia respecte ses limites techniques : requêtes cadencées,
 `User-Agent` identifiant, attribution CC-BY-SA. Mais ses conditions, relues le
-28 décembre 2026, ne prennent pas en charge l'usage de l'API MediaWiki hors
-édition du wiki et renvoient vers LiquipediaDB, sur demande approuvée. **Aucune
-nouvelle collecte n'y est donc lancée** tant que cette demande n'a pas abouti.
+28 décembre 2026, ne prennent pas en charge l'usage de l'API MediaWiki hors édition du
+wiki, sans l'interdire ; l'API structurée, LiquipediaDB, n'est ouverte qu'aux
+entreprises. La collecte reste donc réduite au nécessaire et s'arrêterait au premier
+refus. L'accès automatisé aux pages HTML, lui, est interdit : il n'y en a pas.
 
 ## Le site
 
 **En ligne : <https://loukakouuu.github.io/esports-data-platform/>**
 
 [`site/`](site/) ouvre les tables Valorant dans le navigateur, sans serveur :
-DuckDB y tourne en WebAssembly, sur moins de 1 Mo de fichiers Parquet.
+DuckDB y tourne en WebAssembly, sur un peu plus de 1 Mo de fichiers Parquet.
 
 On choisit un jeu, puis on arrive sur son accueil : derniers matchs, vainqueurs,
 meilleurs joueurs, équipes, agents et cartes. Seul Valorant est ouvert ;
@@ -148,24 +149,32 @@ l'ADR (0,20) et le KAST (0,30), puis ajoute la moitié du solde des duels
 d'ouverture par manche. Il se calcule par carte, dans
 [`fct_player_map`](transform/models/marts/fct_player_map.sql).
 
+**Dans la ligue chinoise, le Rating est estimé**, et marqué « ≈ ». Liquipedia n'y
+relève ni dégâts, ni KAST, ni duels d'ouverture. Une régression linéaire sur les
+kills, les morts, les assistances et l'ACS en tient lieu : apprise sur les 60 % les
+plus anciennes des feuilles complètes de 2026, elle s'écarte sur les suivantes de 0,05
+par carte et de 0,01 sur une saison (R² de 0,95 et 0,96). Un test dbt échoue si
+l'erreur grandit. Les autres taux ne s'affichent que s'ils couvrent au moins la moitié
+des manches du joueur.
+
 ### Ce que vaut la prédiction
 
 Le modèle publié est un Elo simple (K = 24, départ à 1 500), et c'est un résultat :
 rien de plus savant ne l'a battu.
-[`valorant_prediction.py`](analysis/valorant_prediction.py) parcourt les 699 matchs
+[`valorant_prediction.py`](analysis/valorant_prediction.py) parcourt les 719 matchs
 du circuit principal 2026 dans l'ordre et prédit chacun avant d'en apprendre le
-résultat. Les réglages se choisissent sur 247 matchs, jusqu'à Masters London ; la
+résultat. Les réglages se choisissent sur 267 matchs, jusqu'à Masters London ; la
 qualité se mesure sur les 265 suivants.
 
 | Modèle | Vainqueurs trouvés | Perte logarithmique | Brier | Gain au réglage | Gain ensuite |
 |---|---|---|---|---|---|
 | Pile ou face | 50,0 % | 0,693 | 0,250 | | |
 | **Elo simple, publié** | **57,4 %** | **0,670** | **0,238** | | |
-| Elo aux réglages optimisés | 58,1 % | 0,667 | 0,237 | +0,0016 ± 0,0043 | +0,0022 ± 0,0053 |
-| + force par carte, veto connu | 60,4 % | 0,669 | 0,238 | +0,0038 ± 0,0045 | +0,0010 ± 0,0058 |
-| + forme récente | 56,6 % | 0,677 | 0,242 | −0,0011 ± 0,0042 | −0,0076 ± 0,0045 |
-| + Rating des joueurs | 60,0 % | 0,669 | 0,238 | +0,0130 ± 0,0080 | +0,0007 ± 0,0086 |
-| + force de la région | 60,8 % | 0,665 | 0,236 | −0,0001 ± 0,0006 | +0,0047 ± 0,0015 |
+| Elo aux réglages optimisés | 59,2 % | 0,668 | 0,237 | +0,0017 ± 0,0042 | +0,0019 ± 0,0054 |
+| + force par carte, veto connu | 59,2 % | 0,679 | 0,242 | +0,0046 ± 0,0066 | −0,0096 ± 0,0101 |
+| + forme récente | 57,0 % | 0,677 | 0,242 | −0,0014 ± 0,0040 | −0,0075 ± 0,0047 |
+| + Rating des joueurs | 60,4 % | 0,669 | 0,238 | +0,0121 ± 0,0074 | +0,0008 ± 0,0086 |
+| + force de la région | 59,2 % | 0,665 | 0,236 | −0,0000 ± 0,0005 | +0,0049 ± 0,0016 |
 
 Le gain est la perte logarithmique gagnée sur l'Elo simple, ± une erreur type. Un
 signal n'est retenu que s'il gagne plus d'une erreur type deux fois, au réglage puis
@@ -178,7 +187,7 @@ changements d'effectif ni le format du match. K = 24 vient d'une mesure préalab
 faite sur toute la saison ; le réglage optimisé, K = 40, donne presque le même
 résultat. La grille du Rating et son traitement des équipes sans feuille ont été
 revus après une première lecture des résultats, sans changer la conclusion. Entre
-50 et 55 % annoncés, le favori n'a gagné que 44 % du temps : à ce niveau, le modèle
+50 et 55 % annoncés, le favori n'a gagné que 45 % du temps : à ce niveau, le modèle
 ne sait pas. **Aucun usage pour des paris** : les conditions de Riot Games et de
 GRID l'interdisent.
 
@@ -196,10 +205,12 @@ au réseau : la requête d'un lien reçu ne peut rien aller chercher. Revers de 
 médaille, les fonctions JSON et de fuseau horaire, qui se chargent à la demande,
 n'y sont pas disponibles.
 
-Les données sont un instantané : elles changent quand on relance l'export. La
-ligue chinoise manque côté Liquipedia : ses 143 rencontres viennent de GRID, avec
-leurs scores par carte et par camp, mais sans feuille de joueur, agent ni veto.
-La colonne `source_name` dit d'où vient chaque ligne. Le moteur vient de jsDelivr au premier chargement.
+Les données sont un instantané : elles changent quand on relance l'export. Les
+matchs de la ligue chinoise n'ont pas de page à eux chez Liquipedia ; leurs 163 feuilles,
+saisies dans les pages de tournoi, donnent agents, kills, morts, assistances, ACS, veto
+et camps, mais ni manche par manche ni clutchs. Comparées à GRID sur 3 679 feuilles,
+elles concordent à 98 % sur les kills et les morts, et les 143 scores sont identiques.
+Le moteur vient de jsDelivr au premier chargement.
 
 **Images.** Agents, cartes et armes appartiennent à Riot Games et sont employés
 selon sa politique « Legal Jibber Jabber », sans but commercial. Les logos
@@ -305,6 +316,7 @@ uv run esports-ingest run liquipedia.counterstrike.tournaments --pages 5
 uv run esports-ingest run liquipedia.valorant.tournaments --pages 200
 uv run esports-ingest run liquipedia.valorant.tournament_matches --pages 200
 uv run esports-ingest run liquipedia.valorant.match_pages --pages 30   # 4 matchs par page, 2 min
+uv run esports-ingest run liquipedia.valorant.embedded_matches   # ensuite : ceux qui n'ont pas de page
 uv run esports-ingest run opendota.dota2.pro_matches --mode backfill --pages 20
 uv run esports-ingest run grid.valorant.series --pages 60           # clé GRID requise
 uv run esports-ingest run grid.valorant.series_states --pages 220   # 3 matchs par page, 30 s
@@ -335,6 +347,7 @@ L'entrepôt atterrit dans `warehouse/esports.duckdb` :
 | `marts.dim_tournament` | Un tournoi par ligne, toutes disciplines, tier ramené à un rang commun |
 | `raw.liquipedia_tournament_matches` | Pour chaque tournoi Valorant, les pages de match qu'il désigne |
 | `raw.liquipedia_match_pages` | Pages de match rendues : document extrait et page compressée |
+| `raw.liquipedia_embedded_matches` | Matchs sans page, lus dans celle de leur tournoi : la ligue chinoise |
 | `marts.fct_match` | Une partie par ligne, toutes disciplines : match Dota 2, carte Valorant |
 | `marts.fct_series` | Une rencontre Valorant (Bo1, Bo3, Bo5), reliée à son tournoi |
 | `marts.fct_map` | Une carte jouée, avec son veto et ses statistiques d'équipe |
@@ -362,8 +375,9 @@ devient intéressant, l'historique n'est pas à recollecter.
 - [x] Modèle commun inter-disciplines (dbt)
 - [x] Valorant — lecture des pages de match, liens tournoi → match, file priorisée
 - [x] Valorant — tables d'analyse : rencontre, carte, joueur, manche, veto
-- [ ] Valorant — niveau A et années antérieures (suspendu : accès LiquipediaDB à demander)
+- [ ] Valorant — niveau A et années antérieures
 - [x] Valorant — [bilan du S-Tier 2026](analysis/valorant_2026.md) : premières morts, survie, duels d'ouverture
+- [x] Valorant — ligue chinoise, lue dans les pages de tournoi : S-Tier 2026 complet
 - [ ] Valorant — analyses : cartes, veto, manches
 - [x] Valorant — [classement des équipes et prédiction](#ce-que-vaut-la-prédiction), avec backtest
 - [x] Ingestion GRID — Valorant, par Riot Games Open Access : armes et survie
@@ -371,8 +385,7 @@ devient intéressant, l'historique n'est pas à recollecter.
 - [ ] Rapprochement des tournois OpenDota et Liquipedia
 
 Ce qui n'est pas encore fait : l'essentiel des analyses. Un premier bilan de
-saison et un modèle de prédiction existent, mais la collecte Liquipedia est
-suspendue faute d'accès adapté. Liquipedia ne publie ni les armes
+saison et un modèle de prédiction existent, et seule l'année 2026 est couverte. Liquipedia ne publie ni les armes
 ni les survivants ; GRID les donne depuis novembre 2026, ligue chinoise comprise.
 L'ordre des morts après la première et les tirs manqués restent hors de portée :
 l'offre gratuite refuse le téléchargement des événements. Les niveaux B et en

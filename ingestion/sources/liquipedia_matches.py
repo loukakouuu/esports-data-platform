@@ -38,6 +38,11 @@ from ingestion.core.quality import Check, Severity
 from ingestion.core.source import Page, SourceError, TokenScanSource
 from ingestion.core.state import utcnow
 from ingestion.core.table import Column, TableSpec
+from ingestion.sources.embedded_match import (
+    embedded_matches,
+    parse_embedded_match,
+    standings_pages,
+)
 from ingestion.sources.liquipedia import (
     BATCH_SIZE,
     CATEGORY,
@@ -433,6 +438,200 @@ class LiquipediaMatchPages(TokenScanSource):
             "map_count": len(document.get("maps") or []),
             "document": json.dumps(document, ensure_ascii=False),
             "html_gz": pack_html(compact) if compact else None,
+            "ingested_at": now,
+            "refreshed_at": now,
+        }
+
+    def close(self) -> None:
+        self._client.close()
+
+
+# -- Les matchs écrits dans la page du tournoi -------------------------------
+
+EMBEDDED = TableSpec(
+    schema="raw",
+    name="liquipedia_embedded_matches",
+    columns=(
+        Column("wiki", "VARCHAR NOT NULL"),
+        Column("page_title", "VARCHAR NOT NULL"),
+        Column("tournament_page", "VARCHAR NOT NULL"),
+        Column("source_page", "VARCHAR NOT NULL"),
+        Column("revision_id", "BIGINT"),
+        Column("status", "VARCHAR NOT NULL"),
+        Column("played_at", "TIMESTAMPTZ"),
+        Column("team_1", "VARCHAR"),
+        Column("team_2", "VARCHAR"),
+        Column("score_1", "INTEGER"),
+        Column("score_2", "INTEGER"),
+        Column("map_count", "INTEGER NOT NULL"),
+        Column("document", "JSON NOT NULL"),
+        # Le modèle d'origine : de quoi relire sans redemander.
+        Column("wikitext", "VARCHAR NOT NULL"),
+        Column("ingested_at", "TIMESTAMPTZ NOT NULL"),
+        Column("refreshed_at", "TIMESTAMPTZ NOT NULL"),
+    ),
+    primary_key=("wiki", "page_title"),
+    write_once=frozenset({"ingested_at"}),
+)
+
+EMBEDDED_CHECKS = (
+    Check.unique(
+        "match_integre_unique",
+        description="un match écrit dans la page du tournoi apparaît deux fois",
+        table=EMBEDDED.qualified_name,
+        column=("wiki", "page_title"),
+    ),
+    Check.rows_where(
+        "match_integre_date",
+        description="match terminé sans date lisible — fuseau horaire inconnu ?",
+        table=EMBEDDED.qualified_name,
+        violation="status = 'finished' AND played_at IS NULL",
+    ),
+    Check.rows_where(
+        "dix_joueurs_par_carte",
+        description="carte dont la feuille n'a pas dix joueurs",
+        table=EMBEDDED.qualified_name,
+        violation=(
+            "status = 'finished' AND "
+            "json_array_length(json_extract(document, '$.maps[*].players[*]')::JSON) "
+            "<> 10 * map_count"
+        ),
+        severity=Severity.WARN,
+    ),
+)
+
+_ORPHANS = f"""
+SELECT tournois.page_title, list(liens.match_title)
+FROM {LINKS.qualified_name} AS liens
+JOIN {TOURNAMENTS.qualified_name} AS tournois
+    ON tournois.wiki = liens.wiki AND tournois.page_id = liens.tournament_page_id
+JOIN {PAGES.qualified_name} AS pages
+    ON pages.wiki = liens.wiki AND pages.page_title = liens.match_title
+LEFT JOIN {{embedded}} AS lus
+    ON lus.wiki = liens.wiki AND lus.page_title = liens.match_title
+        AND lus.status = 'finished'
+WHERE liens.wiki = ? AND pages.status = '{STATUS_MISSING}' AND lus.page_title IS NULL
+GROUP BY tournois.page_title
+ORDER BY tournois.page_title
+LIMIT {BATCH_SIZE}
+"""
+
+
+class LiquipediaEmbeddedMatches(TokenScanSource):
+    """Les matchs sans page à eux, lus dans le wikitexte de leur tournoi.
+
+    La file est ce que `match_pages` a trouvé absent. Une requête rapporte jusqu'à
+    cinquante tournois entiers, une seconde leurs pages de poules : rien à voir avec
+    les trente secondes par match du rendu. Une fois tout lu, la file est vide.
+    """
+
+    def __init__(
+        self,
+        wiki: Wiki,
+        *,
+        settings: Settings | None = None,
+        client: HttpClient | None = None,
+    ) -> None:
+        super().__init__(
+            key=wiki.flux("embedded_matches"), table=EMBEDDED, checks=EMBEDDED_CHECKS
+        )
+        self.wiki = wiki
+        self._warehouse: Warehouse | None = None
+        self._client = client or HttpClient(
+            user_agent=_user_agent(settings or Settings.from_env()), min_interval=MIN_INTERVAL
+        )
+
+    def attach(self, warehouse: Warehouse) -> None:
+        self._warehouse = warehouse
+
+    def pending(self) -> dict[str, set[str]]:
+        """Pour chaque tournoi, les matchs dont la page n'existe pas."""
+        if self._warehouse is None:
+            raise SourceError(f"{self.key} : aucun entrepôt attaché, la file est illisible")
+        for table in (LINKS, TOURNAMENTS, PAGES):
+            if not self._warehouse.table_exists(table.qualified_name):
+                raise SourceError(
+                    f"{self.key} : {table.qualified_name} n'existe pas encore — collecter "
+                    f"d'abord les pages de match"
+                )
+        self._warehouse.ensure_table(EMBEDDED)
+        rows = self._warehouse.query(
+            _ORPHANS.format(embedded=EMBEDDED.qualified_name), [self.wiki.slug]
+        )
+        return {str(page): set(titles) for page, titles in rows}
+
+    def fetch(self, cursor: str | None) -> Page:
+        del cursor  # la file se lit dans l'entrepôt
+        wanted = self.pending()
+        if not wanted:
+            return Page(records=(), next_cursor=None)
+        owners = {page: page for page in wanted}
+        contents = self._contents(list(wanted))
+        for page, (text, _) in contents.items():
+            for subpage in standings_pages(text):
+                owners.setdefault(subpage, owners.get(page, page))
+        further = [page for page in owners if page not in contents and page not in wanted]
+        if further:
+            contents.update(self._contents(further))
+        return Page(
+            records=tuple(
+                {
+                    "title": title,
+                    "tournament_page": owners[page],
+                    "source_page": page,
+                    "revid": revision,
+                    "wikitext": match,
+                }
+                for page, (text, revision) in contents.items()
+                for title, match in embedded_matches(text)
+                if title in wanted.get(owners[page], ())
+            ),
+            next_cursor=None,
+        )
+
+    def _contents(self, titles: list[str]) -> dict[str, tuple[str, int | None]]:
+        payload = self._client.get_json(
+            self.wiki.api,
+            {
+                "action": "query",
+                "prop": "revisions",
+                "rvprop": "content|ids",
+                "rvslots": "main",
+                "titles": "|".join(titles),
+                "format": "json",
+                "formatversion": "2",
+            },
+        )
+        _raise_on_api_error(payload)
+        contents: dict[str, tuple[str, int | None]] = {}
+        for page in _dig(payload, "query", "pages") or []:
+            revision = (page.get("revisions") or [None])[0]
+            text = _dig(revision, "slots", "main", "content")
+            if isinstance(text, str):
+                contents[str(page["title"])] = (text, _as_int(revision.get("revid")))
+        return contents
+
+    def normalize(self, record: Mapping[str, Any]) -> dict[str, Any]:
+        now = utcnow()
+        document = parse_embedded_match(str(record["wikitext"]))
+        document["tournament_page"] = str(record["tournament_page"])
+        score = document["score"] or [None, None]
+        epoch = document["played_at_epoch"]
+        return {
+            "wiki": self.wiki.slug,
+            "page_title": str(record["title"]),
+            "tournament_page": document["tournament_page"],
+            "source_page": str(record["source_page"]),
+            "revision_id": record.get("revid"),
+            "status": document["status"],
+            "played_at": datetime.fromtimestamp(epoch, tz=UTC) if epoch else None,
+            "team_1": document["teams"][0]["page"],
+            "team_2": document["teams"][1]["page"],
+            "score_1": score[0],
+            "score_2": score[1],
+            "map_count": len(document["maps"]),
+            "document": json.dumps(document, ensure_ascii=False),
+            "wikitext": str(record["wikitext"]),
             "ingested_at": now,
             "refreshed_at": now,
         }

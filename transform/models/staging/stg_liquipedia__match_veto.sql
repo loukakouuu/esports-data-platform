@@ -31,7 +31,14 @@ typed as (
         etape ->> 'action' as action,
         etape ->> 'map' as map_name,
         -- Nul pour la carte décisive : personne ne la choisit.
-        etape ->> 'team' as team
+        -- La page du tournoi désigne l'équipe par son côté, celle du match par son nom.
+        coalesce(
+            etape ->> 'team',
+            case cast(etape ->> 'side' as integer)
+                when 1 then side_1_team
+                when 2 then side_2_team
+            end
+        ) as team
 
     from unnested
 

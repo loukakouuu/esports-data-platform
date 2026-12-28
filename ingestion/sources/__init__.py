@@ -38,6 +38,13 @@ def _pages_de_match(wiki: liquipedia.Wiki) -> Factory:
     return construire
 
 
+def _matchs_integres(wiki: liquipedia.Wiki) -> Factory:
+    def construire(settings: Settings) -> Source:
+        return liquipedia_matches.LiquipediaEmbeddedMatches(wiki, settings=settings)
+
+    return construire
+
+
 # Les pages de match ne sont lues que pour Valorant : leur forme rendue est
 # propre à chaque wiki, et seule celle-ci a été éprouvée sur des pages réelles.
 WIKIS_AVEC_MATCHS = (liquipedia.VALORANT,)
@@ -52,6 +59,9 @@ _FACTORIES: dict[str, Factory] = {
         for wiki in WIKIS_AVEC_MATCHS
     },
     **{str(wiki.flux("match_pages")): _pages_de_match(wiki) for wiki in WIKIS_AVEC_MATCHS},
+    **{
+        str(wiki.flux("embedded_matches")): _matchs_integres(wiki) for wiki in WIKIS_AVEC_MATCHS
+    },
 }
 
 

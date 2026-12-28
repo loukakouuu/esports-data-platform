@@ -44,7 +44,7 @@ typed as (
             when 1 then side_1_team
             when 2 then side_2_team
         end as team,
-        joueur ->> 'page' as player,
+        coalesce(alias.name, joueur ->> 'page') as player,
         joueur ->> 'name' as player_name,
         joueur ->> 'agent' as agent,
 
@@ -65,6 +65,9 @@ typed as (
         cast(joueur ->> 'first_deaths' as integer) as first_deaths
 
     from unnested
+    left join {{ ref('liquipedia_alias') }} as alias
+        on alias.kind = 'player'
+        and (joueur ->> 'page') = alias.written
 
 )
 

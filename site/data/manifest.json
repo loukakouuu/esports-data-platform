@@ -38,8 +38,8 @@
    "source": "Projet",
    "description": "Ce que rapporte chaque place d'un tournoi : gains, points, qualification. Relevé à la main, source et date sur chaque ligne.",
    "file": "dim_award.parquet",
-   "bytes": 4456,
-   "rows": 105,
+   "bytes": 4445,
+   "rows": 106,
    "columns": [
     {
      "name": "tournament_name",
@@ -109,7 +109,7 @@
     {
      "name": "source_name",
      "type": "VARCHAR",
-     "note": "liquipedia, ou grid pour la ligue chinoise"
+     "note": "Source du match : liquipedia"
     },
     {
      "name": "page_title",
@@ -221,10 +221,10 @@
   {
    "name": "fct_series",
    "source": "Liquipedia",
-   "description": "Une rencontre par ligne : équipes, score en cartes, vainqueur. La ligue chinoise vient de GRID, voir source_name.",
+   "description": "Une rencontre par ligne : équipes, score en cartes, vainqueur.",
    "file": "fct_series.parquet",
-   "bytes": 17139,
-   "rows": 720,
+   "bytes": 17494,
+   "rows": 740,
    "columns": [
     {
      "name": "tournament_name",
@@ -244,7 +244,7 @@
     {
      "name": "source_name",
      "type": "VARCHAR",
-     "note": "liquipedia, ou grid pour la ligue chinoise"
+     "note": "Source du match : liquipedia"
     },
     {
      "name": "page_title",
@@ -293,7 +293,7 @@
     },
     {
      "name": "map_count",
-     "type": "BIGINT",
+     "type": "INTEGER",
      "note": null
     },
     {
@@ -321,10 +321,10 @@
   {
    "name": "fct_map",
    "source": "Liquipedia",
-   "description": "Une carte jouée par ligne : score, camps, veto, statistiques d'équipe. Ligue chinoise d'après GRID : score et camps seulement.",
+   "description": "Une carte jouée par ligne : score, camps, veto, statistiques d'équipe. Ligue chinoise sans durée ni statistiques d'équipe.",
    "file": "fct_map.parquet",
-   "bytes": 49767,
-   "rows": 1846,
+   "bytes": 51197,
+   "rows": 1900,
    "columns": [
     {
      "name": "tournament_name",
@@ -344,7 +344,7 @@
     {
      "name": "source_name",
      "type": "VARCHAR",
-     "note": "liquipedia, ou grid pour la ligue chinoise"
+     "note": "Source du match : liquipedia"
     },
     {
      "name": "tier_rank",
@@ -531,10 +531,10 @@
   {
    "name": "fct_player_map",
    "source": "Liquipedia",
-   "description": "La feuille d'un joueur sur une carte.",
+   "description": "La feuille d'un joueur sur une carte. Ligue chinoise sans KAST, dégâts ni duels d'ouverture, et donc au Rating estimé.",
    "file": "fct_player_map.parquet",
-   "bytes": 332600,
-   "rows": 14770,
+   "bytes": 435042,
+   "rows": 19000,
    "columns": [
     {
      "name": "tournament_name",
@@ -680,6 +680,16 @@
      "name": "rating",
      "type": "DOUBLE",
      "note": "Rating du projet : 1,00 pour le joueur moyen de son circuit"
+    },
+    {
+     "name": "rating_estimated",
+     "type": "BOOLEAN",
+     "note": "Vrai quand le Rating est estimé, faute de KAST, dégâts et duels"
+    },
+    {
+     "name": "rating_from_basics",
+     "type": "DOUBLE",
+     "note": "Rating estimé d'après kills, morts, assistances et ACS seuls"
     },
     {
      "name": "player_map_key",
@@ -828,8 +838,8 @@
    "source": "Liquipedia",
    "description": "Le veto, une étape par ligne : interdiction, choix, carte décisive.",
    "file": "fct_veto.parquet",
-   "bytes": 24815,
-   "rows": 4031,
+   "bytes": 30294,
+   "rows": 5170,
    "columns": [
     {
      "name": "tournament_name",
@@ -903,8 +913,8 @@
    "source": "Liquipedia",
    "description": "La saison d'un joueur : totaux et taux.",
    "file": "agg_player_season.parquet",
-   "bytes": 40636,
-   "rows": 406,
+   "bytes": 44916,
+   "rows": 465,
    "columns": [
     {
      "name": "season",
@@ -980,6 +990,11 @@
      "name": "clutches_won",
      "type": "INTEGER",
      "note": "Manches gagnées en restant seul, selon Liquipedia"
+    },
+    {
+     "name": "rounds_with_openings",
+     "type": "INTEGER",
+     "note": "Manches dont on connaît le premier kill et la première mort"
     },
     {
      "name": "acs",

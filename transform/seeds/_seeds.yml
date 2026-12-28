@@ -64,6 +64,23 @@ seeds:
           arguments:
             combination_of_columns: [player_id, observed_name]
 
+  - name: liquipedia_alias
+    description: >
+      Ce que les tableaux de la ligue chinoise écrivent, et le nom de la page visée.
+      Une équipe non traduite fait échouer `assert_equipes_toutes_situees`.
+    columns:
+      - name: kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["team", "player"]
+      - name: written
+        description: Pour une équipe, en minuscules.
+        data_tests: [not_null, unique]
+      - name: name
+        data_tests: [not_null]
+
   - name: valorant_award
     description: >
       Ce que rapporte chaque place d'un tournoi Valorant d'élite : gains, points

@@ -19,7 +19,7 @@ export async function agentList(page) {
       if (!sql) return nothing();
       const scope = where({ use: ["carte"], sheet: true });
       const rows = await records(`SELECT agent, count(*) AS fois, round(100 * count(*) / (SELECT count(DISTINCT (map_key, team)) FROM fct_player_map WHERE ${scope}), 1) AS presence,
-        round(100 * avg(won_map::INT), 1) AS victoires, round(sum(acs * rounds_played) / sum(rounds_played), 1) AS acs, round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating
+        round(100 * avg(won_map::INT), 1) AS victoires, round(sum(acs * rounds_played) / sum(rounds_played) FILTER (WHERE acs IS NOT NULL), 1) AS acs, round(sum(rating * rounds_played) / sum(rounds_played) FILTER (WHERE rating IS NOT NULL), 2) AS rating
         FROM fct_player_map WHERE ${where({ use: ["carte", "role"], sheet: true })} AND agent IS NOT NULL AND ${sql} GROUP BY 1 ORDER BY fois DESC`);
       if (!rows.length) return [chinaNote(), await nothing()];
       return [chinaNote(), h("div", { class: "tiles", style: "--min:310px" }, rows.map((row) => h("a", { class: "tile agentcard", href: to("joueurs", null, { agent: row.agent, carte: params.carte, competition: params.competition }), style: `--c:${agentColor(row.agent)}` },
@@ -34,7 +34,7 @@ export async function mapList(page) {
     tabs: metaTabs("cartes"), title: t("Cartes"), intro: t("Ouvre une carte pour ses agents, ses compositions et ses meilleurs joueurs."), filters: { main: ["competition"] },
     render: async () => {
       const [rows, veto, agents] = await Promise.all([
-        records(`SELECT map_name, count(*) AS cartes, round(100 * sum(side_1_atk_rounds + side_2_atk_rounds) / sum(rounds_played), 1) AS attaque, round(100 * avg(went_to_overtime::INT), 1) AS prolongation
+        records(`SELECT map_name, count(*) AS cartes, round(100 * sum(side_1_atk_rounds + side_2_atk_rounds) / sum(rounds_played) FILTER (WHERE side_1_atk_rounds IS NOT NULL), 1) AS attaque, round(100 * avg(went_to_overtime::INT), 1) AS prolongation
           FROM fct_map WHERE ${where()} AND map_name IS NOT NULL GROUP BY 1 ORDER BY 2 DESC`),
         records(`SELECT map_name, count(*) FILTER (WHERE action = 'pick') AS choisie, count(*) FILTER (WHERE action = 'ban') AS interdite FROM fct_veto WHERE ${where()} GROUP BY 1`),
         records(`SELECT map_name, agent FROM fct_player_map WHERE ${where({ sheet: true })} AND agent IS NOT NULL GROUP BY 1, 2 QUALIFY row_number() OVER (PARTITION BY map_name ORDER BY count(*) DESC, agent) <= 5 ORDER BY map_name, count(*) DESC`),

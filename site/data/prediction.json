@@ -3,12 +3,12 @@
  "split": "2026-07-01",
  "min_matches": 5,
  "k": 24.0,
- "matches": 699,
- "tuning_matches": 247,
+ "matches": 719,
+ "tuning_matches": 267,
  "test_matches": 265,
  "over_chance": {
   "gain": 0.0236,
-  "error": 0.0118
+  "error": 0.0122
  },
  "models": [
   {
@@ -21,61 +21,61 @@
    "name": "base",
    "accuracy": 0.5736,
    "log_loss": 0.6696,
-   "brier": 0.2383
+   "brier": 0.2384
   },
   {
    "name": "elo",
-   "accuracy": 0.5811,
-   "log_loss": 0.6674,
-   "brier": 0.2371,
-   "tuning_gain": 0.0016,
-   "tuning_error": 0.0043,
-   "test_gain": 0.0022,
-   "test_error": 0.0053,
+   "accuracy": 0.5925,
+   "log_loss": 0.6677,
+   "brier": 0.2374,
+   "tuning_gain": 0.0017,
+   "tuning_error": 0.0042,
+   "test_gain": 0.0019,
+   "test_error": 0.0054,
    "kept": false
   },
   {
    "name": "map",
-   "accuracy": 0.6038,
-   "log_loss": 0.6686,
-   "brier": 0.2378,
-   "tuning_gain": 0.0038,
-   "tuning_error": 0.0045,
-   "test_gain": 0.001,
-   "test_error": 0.0058,
+   "accuracy": 0.5925,
+   "log_loss": 0.6792,
+   "brier": 0.2425,
+   "tuning_gain": 0.0046,
+   "tuning_error": 0.0066,
+   "test_gain": -0.0096,
+   "test_error": 0.0101,
    "kept": false
   },
   {
    "name": "form",
-   "accuracy": 0.566,
-   "log_loss": 0.6772,
+   "accuracy": 0.5698,
+   "log_loss": 0.6771,
    "brier": 0.242,
-   "tuning_gain": -0.0011,
-   "tuning_error": 0.0042,
-   "test_gain": -0.0076,
-   "test_error": 0.0045,
+   "tuning_gain": -0.0014,
+   "tuning_error": 0.004,
+   "test_gain": -0.0075,
+   "test_error": 0.0047,
    "kept": false
   },
   {
    "name": "rating",
-   "accuracy": 0.6,
-   "log_loss": 0.6689,
+   "accuracy": 0.6038,
+   "log_loss": 0.6688,
    "brier": 0.2376,
-   "tuning_gain": 0.013,
-   "tuning_error": 0.008,
-   "test_gain": 0.0007,
+   "tuning_gain": 0.0121,
+   "tuning_error": 0.0074,
+   "test_gain": 0.0008,
    "test_error": 0.0086,
    "kept": false
   },
   {
    "name": "region",
-   "accuracy": 0.6075,
-   "log_loss": 0.6648,
+   "accuracy": 0.5925,
+   "log_loss": 0.6646,
    "brier": 0.236,
-   "tuning_gain": -0.0001,
-   "tuning_error": 0.0006,
-   "test_gain": 0.0047,
-   "test_error": 0.0015,
+   "tuning_gain": -0.0,
+   "tuning_error": 0.0005,
+   "test_gain": 0.0049,
+   "test_error": 0.0016,
    "kept": false
   }
  ],
@@ -83,87 +83,87 @@
   {
    "from": 0.5,
    "to": 0.55,
-   "matches": 104,
-   "announced": 0.5224,
-   "observed": 0.4423,
-   "low": 0.3506,
-   "high": 0.5381
+   "matches": 96,
+   "announced": 0.5234,
+   "observed": 0.4479,
+   "low": 0.3524,
+   "high": 0.5475
   },
   {
    "from": 0.55,
    "to": 0.6,
-   "matches": 85,
-   "announced": 0.5759,
-   "observed": 0.6706,
-   "low": 0.5652,
-   "high": 0.7612
+   "matches": 90,
+   "announced": 0.576,
+   "observed": 0.6556,
+   "low": 0.5528,
+   "high": 0.7455
   },
   {
    "from": 0.6,
    "to": 0.65,
-   "matches": 43,
-   "announced": 0.6221,
-   "observed": 0.6047,
-   "low": 0.4558,
-   "high": 0.7363
+   "matches": 44,
+   "announced": 0.6237,
+   "observed": 0.5682,
+   "low": 0.4222,
+   "high": 0.7032
   },
   {
    "from": 0.65,
    "to": 1.0,
-   "matches": 33,
-   "announced": 0.6926,
-   "observed": 0.697,
-   "low": 0.5266,
-   "high": 0.8262
+   "matches": 35,
+   "announced": 0.6946,
+   "observed": 0.7143,
+   "low": 0.5494,
+   "high": 0.8367
   }
  ],
  "teams": [
   {
    "team": "100 Thieves",
    "region": "americas",
-   "strength": 1671.9,
+   "strength": 1672.1,
    "matches": 39,
    "last_match": "2026-10-17"
   },
   {
    "team": "NRG",
    "region": "americas",
-   "strength": 1615.9,
+   "strength": 1616.4,
    "matches": 48,
    "last_match": "2026-10-11"
   },
   {
    "team": "LOUD",
    "region": "americas",
-   "strength": 1602.2,
+   "strength": 1602.4,
    "matches": 31,
    "last_match": "2026-10-18"
   },
   {
    "team": "Leviatán",
    "region": "americas",
-   "strength": 1600.2,
+   "strength": 1600.9,
    "matches": 33,
    "last_match": "2026-08-30"
   },
   {
    "team": "Team Vitality",
    "region": "emea",
-   "strength": 1591.8,
+   "strength": 1591.5,
    "matches": 38,
    "last_match": "2026-10-18"
   },
   {
    "team": "Nongshim RedForce",
    "region": "pacific",
-   "strength": 1588.9,
+   "strength": 1589.5,
    "matches": 40,
    "last_match": "2026-10-09"
   },
   {
    "team": "G2 Esports",
    "region": "americas",
-   "strength": 1587.6,
+   "strength": 1588.3,
    "matches": 46,
    "last_match": "2026-10-16"
   },
@@ -177,37 +177,37 @@
   {
    "team": "T1",
    "region": "pacific",
-   "strength": 1574.4,
+   "strength": 1574.1,
    "matches": 38,
    "last_match": "2026-10-11"
   },
   {
    "team": "Global Esports",
    "region": "pacific",
-   "strength": 1543.4,
+   "strength": 1544.6,
    "matches": 35,
    "last_match": "2026-10-04"
   },
   {
    "team": "Karmine Corp",
    "region": "emea",
-   "strength": 1541.6,
+   "strength": 1542.1,
    "matches": 28,
    "last_match": "2026-10-03"
   },
   {
-   "team": "TYLOO",
-   "region": "china",
-   "strength": 1541.3,
-   "matches": 29,
-   "last_match": "2026-10-01"
-  },
-  {
    "team": "BBL Esports",
    "region": "emea",
-   "strength": 1540.0,
+   "strength": 1540.1,
    "matches": 30,
    "last_match": "2026-08-23"
+  },
+  {
+   "team": "TYLOO",
+   "region": "china",
+   "strength": 1539.2,
+   "matches": 33,
+   "last_match": "2026-10-01"
   },
   {
    "team": "Team Liquid",
@@ -217,6 +217,13 @@
    "last_match": "2026-10-03"
   },
   {
+   "team": "Team Heretics",
+   "region": "emea",
+   "strength": 1535.1,
+   "matches": 30,
+   "last_match": "2026-08-14"
+  },
+  {
    "team": "Fire Flux Esports",
    "region": "emea",
    "strength": 1535.0,
@@ -224,23 +231,23 @@
    "last_match": "2026-08-28"
   },
   {
-   "team": "Team Heretics",
-   "region": "emea",
-   "strength": 1534.4,
-   "matches": 30,
-   "last_match": "2026-08-14"
-  },
-  {
    "team": "EDward Gaming",
    "region": "china",
-   "strength": 1531.8,
+   "strength": 1532.5,
    "matches": 37,
    "last_match": "2026-10-02"
   },
   {
+   "team": "XLG Esports",
+   "region": "china",
+   "strength": 1532.2,
+   "matches": 39,
+   "last_match": "2026-10-01"
+  },
+  {
    "team": "MIBR",
    "region": "americas",
-   "strength": 1527.3,
+   "strength": 1528.0,
    "matches": 28,
    "last_match": "2026-08-31"
   },
@@ -252,39 +259,32 @@
    "last_match": "2026-08-23"
   },
   {
+   "team": "Nova Esports",
+   "region": "china",
+   "strength": 1523.9,
+   "matches": 21,
+   "last_match": "2026-08-21"
+  },
+  {
    "team": "FUT Esports",
    "region": "emea",
-   "strength": 1522.5,
+   "strength": 1522.1,
    "matches": 34,
    "last_match": "2026-10-04"
   },
   {
-   "team": "XLG Esports",
+   "team": "All Gamers",
    "region": "china",
-   "strength": 1518.8,
-   "matches": 36,
-   "last_match": "2026-10-01"
+   "strength": 1519.2,
+   "matches": 37,
+   "last_match": "2026-08-20"
   },
   {
    "team": "Gen.G Esports",
    "region": "pacific",
-   "strength": 1518.4,
+   "strength": 1518.5,
    "matches": 24,
    "last_match": "2026-08-29"
-  },
-  {
-   "team": "Bilibili Gaming",
-   "region": "china",
-   "strength": 1516.6,
-   "matches": 22,
-   "last_match": "2026-08-22"
-  },
-  {
-   "team": "Nova Esports",
-   "region": "china",
-   "strength": 1513.8,
-   "matches": 18,
-   "last_match": "2026-08-21"
   },
   {
    "team": "Eintracht Frankfurt",
@@ -303,7 +303,7 @@
   {
    "team": "Gentle Mates",
    "region": "emea",
-   "strength": 1508.3,
+   "strength": 1508.9,
    "matches": 28,
    "last_match": "2026-08-12"
   },
@@ -315,11 +315,11 @@
    "last_match": "2026-08-16"
   },
   {
-   "team": "All Gamers",
+   "team": "Bilibili Gaming",
    "region": "china",
-   "strength": 1502.9,
-   "matches": 32,
-   "last_match": "2026-08-20"
+   "strength": 1504.5,
+   "matches": 25,
+   "last_match": "2026-08-22"
   },
   {
    "team": "DRX",
@@ -352,7 +352,7 @@
   {
    "team": "Rex Regum Qeon",
    "region": "pacific",
-   "strength": 1478.6,
+   "strength": 1478.7,
    "matches": 24,
    "last_match": "2026-08-19"
   },
@@ -364,87 +364,87 @@
    "last_match": "2026-09-04"
   },
   {
+   "team": "FunPlus Phoenix",
+   "region": "china",
+   "strength": 1469.2,
+   "matches": 25,
+   "last_match": "2026-08-09"
+  },
+  {
    "team": "Natus Vincere",
    "region": "emea",
-   "strength": 1467.7,
+   "strength": 1467.8,
    "matches": 23,
    "last_match": "2026-08-12"
   },
   {
-   "team": "Dragon Ranger Gaming",
-   "region": "china",
-   "strength": 1465.6,
-   "matches": 27,
-   "last_match": "2026-08-11"
-  },
-  {
-   "team": "JD Gaming",
-   "region": "china",
-   "strength": 1465.5,
-   "matches": 31,
-   "last_match": "2026-10-02"
-  },
-  {
    "team": "Sentinels",
    "region": "americas",
-   "strength": 1459.1,
+   "strength": 1459.2,
    "matches": 24,
    "last_match": "2026-08-22"
   },
   {
-   "team": "FunPlus Phoenix",
-   "region": "china",
-   "strength": 1457.8,
-   "matches": 16,
-   "last_match": "2026-08-09"
-  },
-  {
    "team": "FULL SENSE",
    "region": "pacific",
-   "strength": 1456.5,
+   "strength": 1456.6,
    "matches": 27,
    "last_match": "2026-08-22"
   },
   {
    "team": "Evil Geniuses",
    "region": "americas",
-   "strength": 1455.0,
+   "strength": 1455.1,
    "matches": 22,
    "last_match": "2026-08-30"
   },
   {
    "team": "FURIA",
    "region": "americas",
-   "strength": 1454.8,
+   "strength": 1454.9,
    "matches": 25,
    "last_match": "2026-08-29"
   },
   {
    "team": "KRÜ Esports",
    "region": "americas",
-   "strength": 1453.3,
+   "strength": 1453.4,
    "matches": 22,
    "last_match": "2026-08-24"
   },
   {
-   "team": "ENVY",
-   "region": "americas",
-   "strength": 1450.0,
-   "matches": 22,
-   "last_match": "2026-08-23"
-  },
-  {
-   "team": "Trace Esports",
+   "team": "JD Gaming",
    "region": "china",
-   "strength": 1449.1,
-   "matches": 26,
-   "last_match": "2026-08-16"
+   "strength": 1452.4,
+   "matches": 33,
+   "last_match": "2026-10-02"
   },
   {
    "team": "Titan Esports Club",
    "region": "china",
-   "strength": 1445.0,
-   "matches": 24,
+   "strength": 1451.7,
+   "matches": 28,
+   "last_match": "2026-08-16"
+  },
+  {
+   "team": "ENVY",
+   "region": "americas",
+   "strength": 1450.1,
+   "matches": 22,
+   "last_match": "2026-08-23"
+  },
+  {
+   "team": "Dragon Ranger Gaming",
+   "region": "china",
+   "strength": 1448.5,
+   "matches": 29,
+   "last_match": "2026-08-11"
+  },
+  {
+   "team": "Trace Esports",
+   "region": "china",
+   "strength": 1443.1,
+   "matches": 29,
    "last_match": "2026-08-16"
   },
   {
@@ -469,18 +469,18 @@
    "last_match": "2026-08-22"
   },
   {
-   "team": "Wolves Esports",
-   "region": "china",
-   "strength": 1416.0,
-   "matches": 19,
-   "last_match": "2026-08-09"
-  },
-  {
    "team": "Team Secret",
    "region": "pacific",
    "strength": 1406.8,
    "matches": 19,
    "last_match": "2026-08-19"
+  },
+  {
+   "team": "Wolves Esports",
+   "region": "china",
+   "strength": 1400.8,
+   "matches": 21,
+   "last_match": "2026-08-09"
   },
   {
    "team": "PCIFIC Esports",
