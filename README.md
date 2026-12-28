@@ -111,7 +111,9 @@ Counter-Strike et Dota 2 sont annoncés, sans page derrière.
   reconstruite à partir des seuls matchs. La saison se lit dans l'ordre, les
   rendez-vous internationaux en grand.
 - **Phase suisse** des Masters : chaque tour, les affrontements par bilan, puis les
-  équipes qualifiées et éliminées.
+  équipes qualifiées et éliminées. Chaque poule déplie ses matchs, cartes comprises.
+- **MVP** d'une carte, d'un match et d'un tournoi : le meilleur Rating du projet,
+  parmi ceux qui ont joué au moins la moitié des manches. Pas un trophée officiel.
 - **Multi-kills et survie** : 3K, 4K, aces et manches finies « dernier en vie », en
   totaux de saison d'après GRID. Aucune source ne donne l'ordre des morts : qui
   meurt le dernier de son équipe ne se mesure donc pas.

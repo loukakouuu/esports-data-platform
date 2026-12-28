@@ -171,7 +171,7 @@ export async function filterBar({ search, main = [], extra = [], among }, change
   } }) : null;
   async function field(name) {
     const filter = FILTERS[name];
-    if (filter.number) return h("label", { class: "field" }, filter.label, h("input", { type: "number", name, min: 0, step: 50, placeholder: "auto", value: params[name] ?? "", onchange: async (event) => { await change({ [name]: event.target.value || undefined }, changed); await build(); } }));
+    if (filter.number) return h("label", { class: "field inline" }, h("span", {}, filter.label), h("input", { type: "number", name, min: 0, step: 50, placeholder: "auto", value: params[name] ?? "", onchange: async (event) => { await change({ [name]: event.target.value || undefined }, changed); await build(); } }));
     const options = await filter.options(among);
     const current = params[name] ?? "";
     if (current && !options.some(([value]) => value === current)) options.push([current, shortName(current)]);

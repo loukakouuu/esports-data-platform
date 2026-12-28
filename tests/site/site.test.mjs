@@ -190,3 +190,15 @@ test("la phase suisse range chaque tour par bilan, puis dit qui passe", () => {
   assert.deepEqual(found.through.map((line) => [line.team, line.won, line.lost]), [["D", 2, 0], ["B", 2, 1]]);
   assert.deepEqual(found.out.map((line) => [line.team, line.won, line.lost]), [["A", 1, 2], ["C", 0, 2]]);
 });
+
+test("chaque poule garde ses propres matchs, dans l'ordre", () => {
+  const play = (code, day, side_1_team, side_2_team) => ({ page_title: `Match:ID ${code}`, tournament_name: "VALORANT Champions 2026", played_at: day, side_1_team, side_2_team, side_1_maps: 2, side_2_maps: 0, winning_side: 1 });
+  const [pool] = phases([play("CHAMP26GrB 0001", 2, "C", "D"), play("CHAMP26GrA 0002", 3, "B", "A"), play("CHAMP26GrA 0001", 1, "A", "B")]);
+  assert.deepEqual(pool.tables.map((table) => [table.name, table.matches.map((match) => match.played_at)]), [["Groupe A", [1, 3]], ["Groupe B", [2]]]);
+});
+
+// Une clé cherchée dans des données doit rester la même dans les deux langues.
+test("aucune valeur traduite ne sert de clé", () => {
+  const code = files.map((name) => readFileSync(new URL(`../../site/js/${name}`, import.meta.url), "utf8")).join("\n");
+  assert.deepEqual(code.match(/[!=]==? t\(|\bsheet\(t\(|\.(?:get|has|includes)\(t\(/g) ?? [], []);
+});

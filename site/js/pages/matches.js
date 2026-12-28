@@ -56,7 +56,7 @@ function timeline(rounds, teams) {
 }
 
 const SHEET = [
-  { label: t("Joueur"), cell: (row) => playerLink(row.player, row.nom, null) },
+  { label: t("Joueur"), cell: (row) => h("span", { class: "row", style: "gap:8px;flex-wrap:nowrap" }, playerLink(row.player, row.nom, null), row.mvp ? h("span", { class: "mvp", title: t("Meilleur Rating, d'après le calcul de ce projet") }, "MVP") : null) },
   { label: "Agents", cell: (row) => h("span", { class: "row", style: "gap:4px;flex-wrap:nowrap" }, String(row.agents).split("|").map((agent) => agentIcon(agent, 28))) },
   { label: "Rating", num: true, title: t("1,00 est le joueur moyen du circuit"), cell: (row) => rating(row.rating) },
   { key: "acs", label: "ACS", num: true }, { key: "k", label: "K", num: true }, { key: "d", label: "D", num: true }, { key: "a", label: "A", num: true },
@@ -72,11 +72,18 @@ export async function matchPage(page, id) {
     records(`SELECT * FROM fct_map WHERE series_key = ${quote(id)} ORDER BY map_number`),
     records(`SELECT action, map_name, team FROM fct_veto WHERE series_key = ${quote(id)} ORDER BY veto_order`),
     records(`SELECT * FROM fct_round WHERE series_key = ${quote(id)} ORDER BY map_number, round_number`),
-    records(`SELECT coalesce(map_key, 'tout') AS carte, side, player, any_value(player_name) AS nom, string_agg(DISTINCT agent, '|') AS agents,
+    records(`SELECT coalesce(map_key, 'tout') AS carte, side, player, any_value(player_name) AS nom, string_agg(DISTINCT agent, '|') AS agents, sum(rounds_played) AS manches,
       round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating, round(sum(acs * rounds_played) / sum(rounds_played)) AS acs, sum(kills) AS k, sum(deaths) AS d, sum(assists) AS a, round(sum(kast_pct * rounds_played) / sum(rounds_played)) AS kast,
       round(sum(adr * rounds_played) / sum(rounds_played)) AS adr, round(sum(headshot_pct * rounds_played) / sum(rounds_played)) AS hs, sum(first_kills) AS fk, sum(first_deaths) AS fd
-      FROM fct_player_map WHERE series_key = ${quote(id)} GROUP BY GROUPING SETS ((map_key, side, player), (side, player)) ORDER BY rating DESC`),
+      FROM fct_player_map WHERE series_key = ${quote(id)} GROUP BY GROUPING SETS ((map_key, side, player), (side, player)) ORDER BY rating DESC NULLS LAST, acs DESC`),
   ]);
+  // Le MVP d'une carte ou du match : le meilleur Rating, les remplaçants d'une manche exclus.
+  const best = new Map();
+  for (const row of sheets) {
+    const longest = Math.max(...sheets.filter((other) => other.carte === row.carte).map((other) => other.manches));
+    if (!best.has(row.carte) && row.rating !== null && 2 * row.manches >= longest) { best.set(row.carte, row); row.mvp = true; }
+  }
+  const mvp = best.get("tout");
   const teams = [match.side_1_team, match.side_2_team];
   const sheet = (key) => h("div", { class: "duo" }, [1, 2].map((side) => h("div", { class: "stack", style: "gap:10px" },
     h("a", { class: "who", href: to("equipe", teams[side - 1]) }, crest(teams[side - 1], 30), h("span", {}, teams[side - 1])),
@@ -87,7 +94,7 @@ export async function matchPage(page, id) {
     ...maps.map((map, index) => h("button", { type: "button", class: "chip", onclick: () => choose(index) }, `${map.map_name} ${map.side_1_rounds}-${map.side_2_rounds}`))]);
   function choose(index) {
     [...tabs.children].forEach((tab, position) => tab.setAttribute("aria-pressed", String(position === index + 1)));
-    if (index < 0) return detail.replaceChildren(sheet(t("tout")));
+    if (index < 0) return detail.replaceChildren(sheet("tout"));
     const map = maps[index];
     detail.replaceChildren(banner(map), timeline(rounds.filter((round) => round.map_key === map.map_key), teams), sheet(map.map_key));
   }
@@ -104,7 +111,8 @@ export async function matchPage(page, id) {
   page.replaceChildren(
     h("section", { class: "hero", style: `--tint:${teamColor(match.winning_side === 2 ? teams[1] : teams[0])}` }, splash(maps[0]?.map_name, { loading: "eager" }),
       h("div", { class: "inner one" }, h("h1", { class: "sr" }, t`${teams[0]} contre ${teams[1]}`), h("div", { class: "versus" }, team(teams[0]), h("div", { class: "score" }, score(1), " : ", score(2)), team(teams[1])),
-        h("p", { style: "text-align:center" }, h("a", { href: to("tournoi", match.tournament_name) }, shortName(match.tournament_name)), `, ${day(match.played_at)}`))),
+        h("p", { style: "text-align:center" }, h("a", { href: to("tournoi", match.tournament_name) }, shortName(match.tournament_name)), `, ${day(match.played_at)}`),
+        mvp ? h("p", { class: "row", style: "justify-content:center;gap:10px" }, h("span", { class: "mvp", title: t("Meilleur Rating, d'après le calcul de ce projet") }, t("MVP du match")), playerLink(mvp.player, mvp.nom, String(mvp.agents).split("|")[0], 34), h("b", { title: "Rating" }, rating(mvp.rating))) : null)),
     h("div", { class: "wrap" },
       veto.length ? h("section", {}, h("h2", { style: "margin-bottom:12px" }, "Veto"), h("ol", { class: "veto" }, veto.map((step) => h("li", { class: step.action }, splash(step.map_name), step.map_name, h("small", {}, `${ACTIONS[step.action] ?? step.action}${step.team ? t` par ${step.team}` : ""}`))))) : null,
       sheets.length ? h("section", { class: "stack" }, h("h2", {}, t("Feuille de match")), tabs, detail)

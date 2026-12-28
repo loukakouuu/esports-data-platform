@@ -60,6 +60,9 @@ const row = (match, side) => {
 };
 const tie = (match) => h("a", { class: "tie", href: to("match", match.series_key), "aria-label": `${match.side_1_team} ${match.side_1_maps}, ${match.side_2_team} ${match.side_2_maps}` }, row(match, 1), row(match, 2));
 
+// Le même match, avec le score de chacune de ses cartes.
+const detailed = (match) => h("div", { class: "full" }, tie(match), match.cartes?.length ? h("small", {}, match.cartes.map((map) => `${map.map_name} ${map.side_1_rounds}-${map.side_2_rounds}`).join(", ")) : null);
+
 function roundName(side, index, upper) {
   const [size, left] = [side[index].length, side.length - 1 - index];
   if (left === 0 && size === 1) return t("Finale");
@@ -130,7 +133,7 @@ function drawSwiss(phase) {
   const pool = (label, kind, content) => h("div", { class: `pool ${kind}` }, h("small", {}, label), content);
   const outcome = (label, kind, lines) => pool(label, kind, h("ul", {}, lines.map((line) => h("li", { "data-team": line.team }, crest(line.team, 24), h("a", { href: to("equipe", line.team), title: line.team }, known.get(line.team)?.short_name ?? line.team), h("b", {}, `${line.won}-${line.lost}`)))));
   return follow(h("div", { class: "bracket", tabindex: "0", role: "region", "aria-label": phase.title }, h("div", { class: "swiss" },
-    phase.rounds.map((pools, index) => h("div", { class: "col" }, h("h4", {}, t`Tour ${index + 1}`), pools.map(({ record, matches }) => pool(t`Bilan ${record}`, "", h("div", { class: "ties" }, matches.map(tie)))))),
+    phase.rounds.map((pools, index) => h("div", { class: "col" }, h("h4", {}, t`Tour ${index + 1}`), pools.map(({ record, matches }) => pool(t`Bilan ${record}`, "", h("div", { class: "ties" }, matches.map(detailed)))))),
     h("div", { class: "col" }, h("h4", {}, t("Issue")), outcome(t("Qualifiées"), "through", phase.through), outcome(t("Éliminées"), "out", phase.out)))));
 }
 const DRAW = { bracket: drawBracket, swiss: drawSwiss, groups: (phase) => drawGroups(phase) };
@@ -138,7 +141,8 @@ const DRAW = { bracket: drawBracket, swiss: drawSwiss, groups: (phase) => drawGr
 const signed = (value) => h("span", { class: value > 0 ? "win" : value < 0 ? "loss" : "muted" }, value > 0 ? `+${value}` : String(value));
 const drawGroups = (phase) => h("div", { class: "tiles", style: "--min:440px" }, phase.tables.map((table) => h("div", { class: "card group" }, table.name ? h("h3", {}, table.name) : null,
   h("table", {}, h("thead", {}, h("tr", {}, ["", t("Équipe"), t("V-D"), t("Cartes"), "+/-"].map((label, index) => h("th", { scope: "col", class: index > 1 ? "num" : null }, label)))),
-    h("tbody", {}, table.rows.map((line, index) => h("tr", {}, h("td", { class: "muted" }, String(index + 1)), h("td", {}, teamLink(line.team, 26)), h("td", { class: "num" }, `${line.won}-${line.lost}`), h("td", { class: "num muted" }, `${line.mapsWon}-${line.mapsLost}`), h("td", { class: "num" }, signed(line.mapsWon - line.mapsLost)))))))));
+    h("tbody", {}, table.rows.map((line, index) => h("tr", {}, h("td", { class: "muted" }, String(index + 1)), h("td", {}, teamLink(line.team, 26)), h("td", { class: "num" }, `${line.won}-${line.lost}`), h("td", { class: "num muted" }, `${line.mapsWon}-${line.mapsLost}`), h("td", { class: "num" }, signed(line.mapsWon - line.mapsLost)))))),
+  h("details", {}, h("summary", {}, t`Voir les ${table.matches.length} matchs`), [...grouped(table.matches, (match) => longDay(match.played_at))].map(([date, played]) => [h("h4", {}, date), h("div", { class: "played" }, played.map(detailed))]).flat()))));
 
 const onlyScores = (matches) => matches[0].page_title.startsWith("GRID") ? h("p", { class: "note" }, t("D'après GRID, qui nous donne les scores de la ligue chinoise mais pas ses feuilles de match : ni Rating ni agents ici.")) : null;
 
@@ -175,6 +179,8 @@ const VIEWS = {
 export async function tournamentPage(page, name) {
   const [matches, [info]] = await Promise.all([records(`SELECT ${MATCHES} FROM fct_series WHERE tournament_name = ${quote(name)} ORDER BY played_at`), records(`${INFO} AND tournament_name = ${quote(name)}`)]);
   if (!matches.length) return page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, t("Tournoi introuvable")), h("a", { href: to("tournois") }, t("Voir tous les tournois"))));
+  const played = grouped(await records(`SELECT series_key, map_name, side_1_rounds, side_2_rounds FROM fct_map WHERE tournament_name = ${quote(name)} AND map_name IS NOT NULL ORDER BY series_key, map_number`), (map) => map.series_key);
+  for (const match of matches) match.cartes = played.get(match.series_key);
   const found = phases(matches);
   const winners = podium(found);
   const through = qualified(found);
@@ -191,11 +197,16 @@ export async function tournamentPage(page, name) {
   const maps = await records(`SELECT map_name FROM fct_map WHERE tournament_name = ${quote(name)} AND map_name IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC LIMIT 1`);
   const PLACES = [t("Vainqueur"), t("Deuxième"), t("Troisième")];
   const line = (team, label, size) => h("li", { style: `--c:${teamColor(team)}` }, h("a", { href: to("equipe", team) }, crest(team, size), h("span", { style: "min-width:0" }, h("small", {}, label), h("strong", {}, team))));
+  // Le MVP : le meilleur Rating parmi ceux qui ont joué au moins la moitié du parcours le plus long.
+  const [mvp] = await records(`SELECT player, arg_max(player_name, played_at) AS nom, mode(agent) AS agent, sum(rounds_played) AS manches, round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating
+    FROM fct_player_map WHERE ${where({ competition: name, fiche: true })} AND rating IS NOT NULL GROUP BY player QUALIFY 2 * manches >= max(manches) OVER () ORDER BY sum(rating * rounds_played) / sum(rounds_played) DESC LIMIT 1`);
+  const award = mvp ? h("ol", { class: "podium even", title: t("Meilleur Rating du tournoi d'après le calcul de ce projet, parmi ceux qui ont joué au moins la moitié des manches du plus présent. Ce n'est pas le trophée officiel.") },
+    h("li", { style: `--c:${agentColor(mvp.agent)}` }, h("a", { href: to("joueur", mvp.player) }, agentIcon(mvp.agent, 48), h("span", { style: "min-width:0;flex:1" }, h("small", {}, t("MVP, selon notre Rating")), h("strong", {}, mvp.nom)), h("b", { class: "big" }, metricText("rating", mvp.rating))))) : null;
   await choose(params.vue);
   page.replaceChildren(
     h("section", { class: "hero", style: `--tint:${winners[0] ? teamColor(winners[0]) : TINTS[region]}` }, splash(maps[0]?.map_name ?? "Ascent", { loading: "eager" }), h("div", { class: "inner" },
       h("div", { class: "lead" }, h("a", { class: "more", href: to("tournois") }, CIRCUITS[region]), h("h1", {}, shortName(name)), h("p", {}, [info ? span(info) : null, place(info)].filter(Boolean).join(" · ")),
         h("div", { class: "facts" }, info?.prize_pool_usd ? fact(money(info.prize_pool_usd), t("dotation")) : null, fact(String(info?.team_count ?? teams.size), t("équipes")), fact(String(matches.length), "matchs"))),
-      winners.length ? h("ol", { class: "podium" }, winners.map((team, index) => line(team, PLACES[index], index ? 44 : 84))) : through.length ? h("ol", { class: "podium even" }, through.map((team) => line(team, t("Qualifiée"), 48))) : null)),
+      h("div", { class: "stack", style: "gap:8px" }, winners.length ? h("ol", { class: "podium" }, winners.map((team, index) => line(team, PLACES[index], index ? 44 : 84))) : through.length ? h("ol", { class: "podium even" }, through.map((team) => line(team, t("Qualifiée"), 48))) : null, award))),
     h("div", { class: "wrap" }, tabs, body));
 }

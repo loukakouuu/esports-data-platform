@@ -135,7 +135,7 @@ export function phases(rows) {
     phase.title = t("Poules");
     phase.tables = groups(phase.matches).map((table) => ({ name: table.map((row) => phase.letters.get(row.team)).find(Boolean), rows: table }))
       .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
-      .map((table, index) => ({ name: t`Groupe ${table.name ?? index + 1}`, rows: table.rows }));
+      .map((table, index) => ({ name: t`Groupe ${table.name ?? index + 1}`, rows: table.rows, matches: phase.matches.filter((match) => table.rows.some((row) => row.team === match.side_1_team)).sort(byTime) }));
   }
   return found;
 }

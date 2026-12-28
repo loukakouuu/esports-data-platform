@@ -273,6 +273,10 @@ sombre seulement. Ajouter un jeu : `games.js`.
 - **Mort en dernier : introuvable.** Ni les pages Liquipedia ni l'état GRID (schéma
   relu le 2026-12-28) ne datent les morts. L'indicateur proche est `last_standing`,
   affiché « Dernier en vie » : seul de son équipe encore debout en fin de manche.
+- **Deux périmètres de joueurs** : GRID n'a ni l'EWC, ni ses qualifications, ni
+  Pacific Stage 1. marteen : 1 581 manches chez Liquipedia, 1 269 chez GRID. La vue
+  « Multi-kills et survie » affiche les deux ; son Rating est celui de la saison.
+- **MVP** : meilleur Rating, avec au moins la moitié des manches du plus présent.
 - **3K, 4K, aces** : comptés dans `agg_player_survival` à l'export, en totaux de
   saison seulement, comme tout le détail GRID.
 - **Menu** : sept onglets. Agents, cartes et armes partagent « Méta » ; la liste des
