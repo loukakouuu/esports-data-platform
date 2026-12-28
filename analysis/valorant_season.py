@@ -73,7 +73,8 @@ class Report:
                 WITH tournois AS ({TOURNAMENTS})
                 SELECT name, start_date,
                     (SELECT count(*) FROM marts.fct_series AS s
-                     WHERE s.tournament_key = tournois.tournament_key AND s.map_count > 0),
+                     WHERE s.tournament_key = tournois.tournament_key AND s.map_count > 0
+                        AND s.source_name = 'liquipedia'),
                     (SELECT count(*) FROM raw.liquipedia_tournament_matches AS l
                      WHERE l.wiki = 'valorant' AND l.tournament_page_id = tournois.page_id)
                 FROM tournois ORDER BY start_date, name
@@ -85,8 +86,8 @@ class Report:
         series, maps, rounds = self.rows(
             f"""
             SELECT count(DISTINCT series_key), count(*), sum(rounds_played)
-            FROM marts.fct_map WHERE tournament_key IN (SELECT tournament_key
-                FROM ({TOURNAMENTS}))
+            FROM marts.fct_map WHERE source_name = 'liquipedia'
+                AND tournament_key IN (SELECT tournament_key FROM ({TOURNAMENTS}))
             """
         )[0]
         eligible = self.rows(

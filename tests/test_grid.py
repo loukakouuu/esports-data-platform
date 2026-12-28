@@ -138,6 +138,71 @@ def etat(identifiant: int) -> dict[str, Any]:
     }
 
 
+def etat_de_ligue(identifiant: int) -> dict[str, Any]:
+    """Une rencontre avec son score, comme la ligue chinoise : 1-0, carte 13-5.
+
+    XLG attaque les douze premières manches et en gagne dix, puis trois en défense.
+    La carte porte le nom que GRID donnait à Summit avant sa sortie.
+    """
+    gagnees = [True] * 10 + [False] * 2 + [False] * 3 + [True] * 3
+    x1 = [_joueur("x1", kills=1, firstKill=True), _joueur("x2", kills=1)]
+    e1 = [_joueur("e1", kills=1), _joueur("e2", kills=1)]
+    equipes = [
+        ("54395", "Xi Lai Gaming", 13, ["x1", "x2"]),
+        ("359", "EDward Gaming", 5, ["e1", "e2"]),
+    ]
+    return {
+        "id": str(identifiant),
+        "finished": True,
+        "startedAt": "2026-07-10T10:05:00Z",
+        "teams": [
+            {"id": "54395", "name": "Xi Lai Gaming", "score": 1, "won": True},
+            {"id": "359", "name": "EDward Gaming", "score": 0, "won": False},
+        ],
+        "games": [
+            {
+                "sequenceNumber": 1,
+                "finished": True,
+                "map": {"name": "plummet"},
+                "teams": [
+                    {
+                        "id": cle,
+                        "name": nom,
+                        "score": score,
+                        "players": [
+                            {"id": j, "name": j.upper(), "character": {"name": "sova"}}
+                            for j in joueurs
+                        ],
+                    }
+                    for cle, nom, score, joueurs in equipes
+                ],
+                "segments": [
+                    {
+                        "type": "round",
+                        "sequenceNumber": numero,
+                        "finished": True,
+                        "teams": [
+                            {
+                                "id": "54395",
+                                "side": "attacker" if numero <= 12 else "defender",
+                                "won": gagne,
+                                "players": x1,
+                            },
+                            {
+                                "id": "359",
+                                "side": "defender" if numero <= 12 else "attacker",
+                                "won": not gagne,
+                                "players": e1,
+                            },
+                        ],
+                    }
+                    for numero, gagne in enumerate(gagnees, start=1)
+                ],
+            }
+        ],
+    }
+
+
 class FakeGrid:
     """Les deux services GraphQL : liste paginée, et état par identifiant."""
 
@@ -145,6 +210,7 @@ class FakeGrid:
         self.series = series
         self.page_size = page_size
         self.absents: set[int] = set()
+        self.etats: dict[int, dict[str, Any]] = {}
         self.queued: list[dict[str, Any]] = []
         self.requests: list[httpx.Request] = []
         self.waits: list[float] = []
@@ -156,7 +222,7 @@ class FakeGrid:
         variables = json.loads(request.content)["variables"]
         if "id" in variables:
             numero = int(variables["id"])
-            trouve = None if numero in self.absents else etat(numero)
+            trouve = None if numero in self.absents else self.etats.get(numero, etat(numero))
             return httpx.Response(200, json={"data": {"seriesState": trouve}})
         debut = int(variables["after"] or 0)
         fin = debut + self.page_size

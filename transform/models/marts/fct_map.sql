@@ -5,7 +5,11 @@
 
 with maps as (
 
-    select * from {{ ref('stg_liquipedia__match_maps') }}
+    -- Pour la ligue chinoise, GRID ne remplit que le score et les camps ;
+    -- le reste des colonnes y est inconnu, donc nul.
+    select *, 'liquipedia' as source_name from {{ ref('stg_liquipedia__match_maps') }}
+    union all by name
+    select * from {{ ref('stg_grid__league_maps') }}
 
 ),
 
@@ -35,6 +39,7 @@ final as (
     select
         maps.map_key,
         maps.series_key,
+        maps.source_name,
         maps.discipline,
         series.tournament_key,
         series.tier_rank,

@@ -31,7 +31,7 @@ from ingestion.sources.liquipedia import (
 from ingestion.sources.liquipedia_matches import LINKS, LiquipediaMatchPages
 from ingestion.sources.opendota import OpenDotaProMatches
 from tests.conftest import FakeMediaWikiApi, FakeProMatchesApi, load_liquipedia_corpus
-from tests.test_grid import CIRCUIT, FakeGrid
+from tests.test_grid import CIRCUIT, FakeGrid, etat_de_ligue, rencontre
 from tests.test_liquipedia_matches import FINALE, HIER, FakeMatchWiki, lien, tournoi
 from tests.test_match_page import page_capturee
 
@@ -72,7 +72,10 @@ def _ingerer(chemin: Path, fake_api: FakeProMatchesApi, settings: Settings) -> N
         runner.run(matchs, warehouse, max_pages=10)
         matchs.close()
 
-        FakeGrid(CIRCUIT).ingest(warehouse)
+        ligue = "VCT CN - Stage 2 2026 (Regular Season: Group Alpha)"
+        grid = FakeGrid([*CIRCUIT, rencontre(6, ligue, "2026-07-10")])
+        grid.etats[6] = etat_de_ligue(6)
+        grid.ingest(warehouse)
 
 
 def _dbt(commande: str, chemin: Path, tmp_path: Path) -> subprocess.CompletedProcess[str]:
@@ -180,10 +183,14 @@ def test_une_finale_se_deplie_en_cartes_joueurs_et_manches(
     assert _dbt("build", entrepot_peuple, tmp_path).returncode == 0
 
     with Warehouse.open(entrepot_peuple) as warehouse:
-        cartes = warehouse.scalar("SELECT count(*) FROM marts.fct_map")
+        cartes = warehouse.scalar(
+            "SELECT count(*) FROM marts.fct_map WHERE source_name = 'liquipedia'"
+        )
         joueurs = warehouse.scalar("SELECT count(*) FROM marts.fct_player_map")
         manches = warehouse.scalar("SELECT count(*) FROM marts.fct_round")
-        points = warehouse.scalar("SELECT sum(rounds_played) FROM marts.fct_map")
+        points = warehouse.scalar(
+            "SELECT sum(rounds_played) FROM marts.fct_map WHERE source_name = 'liquipedia'"
+        )
 
     assert (cartes, joueurs) == (4, 40)
     assert manches == points == 86
@@ -198,7 +205,7 @@ def test_un_match_valorant_retrouve_son_tournoi_par_identifiant(
     with Warehouse.open(entrepot_peuple) as warehouse:
         rencontre = warehouse.query(
             "SELECT tournament_key, tier_rank, winner_team, side_1_maps, side_2_maps "
-            "FROM marts.fct_series"
+            "FROM marts.fct_series WHERE source_name = 'liquipedia'"
         )
 
     assert rencontre == [("liquipedia:valorant:378836", 1, "Team Heretics", 1, 3)]
@@ -211,7 +218,8 @@ def test_le_veto_dit_sur_la_carte_de_qui_on_a_gagne(
 
     with Warehouse.open(entrepot_peuple) as warehouse:
         choix = warehouse.query(
-            "SELECT map_name, picked_by, winner_team FROM marts.fct_map ORDER BY map_number"
+            "SELECT map_name, picked_by, winner_team FROM marts.fct_map "
+            "WHERE source_name = 'liquipedia' ORDER BY map_number"
         )
 
     assert choix == [
@@ -253,7 +261,7 @@ def test_les_cartes_valorant_rejoignent_les_matchs_dota_dans_la_table_commune(
             warehouse.query("SELECT discipline, count(*) FROM marts.fct_match GROUP BY 1")
         )
 
-    assert par_discipline == {"dota2": 14, "valorant": 4}
+    assert par_discipline == {"dota2": 14, "valorant": 5}
 
 
 def test_la_saison_d_un_joueur_additionne_ses_cartes(
@@ -309,3 +317,27 @@ def test_le_dernier_debout_est_seul_survivant_de_son_equipe(
         )
 
     assert debout == [(1, "R1", True), (2, "R2", False)]
+
+
+def test_grid_ne_complete_les_matchs_que_pour_la_ligue_chinoise(
+    entrepot_peuple: Path, tmp_path: Path
+) -> None:
+    assert _dbt("build", entrepot_peuple, tmp_path).returncode == 0
+
+    with Warehouse.open(entrepot_peuple) as warehouse:
+        rencontres = warehouse.query(
+            "SELECT page_title, tournament_page, side_1_team, side_2_team, side_1_maps, "
+            "side_2_maps, winner_team FROM marts.fct_series WHERE source_name = 'grid'"
+        )
+        cartes = warehouse.query(
+            "SELECT map_name, side_1_rounds, side_2_rounds, side_1_starting_side, "
+            "side_1_atk_rounds, side_1_def_rounds, side_2_atk_rounds, side_2_def_rounds, "
+            "duration_seconds FROM marts.fct_map WHERE source_name = 'grid'"
+        )
+
+    # Le Masters de Santiago est chez GRID aussi, et ne doit pas passer.
+    page = "VCT/2026/China League/Stage 2"
+    assert rencontres == [
+        ("GRID Group Alpha #0001", page, "XLG Esports", "EDward Gaming", 1, 0, "XLG Esports")
+    ]
+    assert cartes == [("Summit", 13, 5, "atk", 10, 3, 3, 2, None)]

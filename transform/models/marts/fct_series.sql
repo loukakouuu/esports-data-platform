@@ -6,7 +6,11 @@
 
 with series as (
 
+    -- La ligue chinoise vient de GRID, tout le reste de Liquipedia ;
+    -- `source_name` le dit ligne à ligne.
     select * from {{ ref('stg_liquipedia__matches') }}
+    union all by name
+    select * exclude (series_id) from {{ ref('stg_grid__league_series') }}
 
 ),
 

@@ -2,10 +2,19 @@
 --
 -- Sans ce test, elle disparaîtrait en silence dès qu'on choisit une région.
 
-select distinct player_maps.team
-from {{ ref('fct_player_map') }} as player_maps
-left join {{ ref('valorant_team') }} as teams on player_maps.team = teams.team
-where player_maps.discipline = 'valorant'
-    and player_maps.tier_rank = 1
-    and player_maps.team is not null
+with seen as (
+
+    select discipline, tier_rank, team from {{ ref('fct_player_map') }}
+    union
+    select discipline, tier_rank, unnest([side_1_team, side_2_team]) as team
+    from {{ ref('fct_series') }}
+
+)
+
+select distinct seen.team
+from seen
+left join {{ ref('valorant_team') }} as teams on seen.team = teams.team
+where seen.discipline = 'valorant'
+    and seen.tier_rank = 1
+    and seen.team is not null
     and teams.team is null

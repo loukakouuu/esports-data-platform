@@ -51,7 +51,9 @@ segments as (
         tournament_name,
         scheduled_at,
         cast(game ->> 'sequenceNumber' as integer) as map_number,
-        game -> 'map' ->> 'name' as map_name,
+        -- Summit s'appelait « plummet » chez GRID ses dix premiers jours : cinq cartes
+        -- communes avec Liquipedia, même match et même score, le confirment.
+        replace(game -> 'map' ->> 'name', 'plummet', 'summit') as map_name,
         unnest(cast(game -> 'segments' as json[])) as segment
     from games
 

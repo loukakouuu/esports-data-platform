@@ -73,6 +73,24 @@ models:
           arguments:
             combination_of_columns: [series_key, veto_order]
 
+  - name: stg_grid__league_series
+    description: >
+      Les rencontres de la ligue chinoise d'après GRID, équipes ramenées aux noms
+      de la graine `valorant_team`.
+    columns:
+      - name: series_key
+        data_tests: [unique, not_null]
+      - name: tournament_page
+        data_tests: [not_null]
+
+  - name: stg_grid__league_maps
+    description: Les cartes de la ligue chinoise d'après GRID, score et camps.
+    columns:
+      - name: map_key
+        data_tests: [unique, not_null]
+      - name: map_name
+        data_tests: [not_null]
+
   - name: stg_grid__player_rounds
     description: >
       Un joueur sur une manche, d'après GRID. Matérialisé en table : le

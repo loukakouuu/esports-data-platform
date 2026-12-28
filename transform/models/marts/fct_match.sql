@@ -49,7 +49,7 @@ unioned as (
 
     select
         map_key as match_key,
-        'liquipedia' as source_name,
+        source_name,
         discipline,
 
         series_key,

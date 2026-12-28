@@ -76,7 +76,7 @@ models:
   - name: fct_series
     description: >
       Une rencontre par ligne — Bo1, Bo3 ou Bo5 — reliée à son tournoi par
-      identifiant.
+      identifiant. La ligue chinoise vient de GRID, le reste de Liquipedia.
     columns:
       - name: series_key
         data_tests: [unique, not_null]
@@ -90,7 +90,9 @@ models:
                 quote: false
 
   - name: fct_map
-    description: Une carte jouée par ligne, avec son veto et ses statistiques d'équipe.
+    description: >
+      Une carte jouée par ligne, avec son veto et ses statistiques d'équipe. Pour
+      la ligue chinoise, tirée de GRID, seulement le score et les camps.
     columns:
       - name: map_key
         data_tests: [unique, not_null]
