@@ -7,6 +7,6 @@ export const GAMES = {
 };
 
 export const PAGES = [
-  ["", "Accueil"], ["matchs", "Matchs"], ["joueurs", "Joueurs"], ["equipes", "Équipes"],
+  ["", "Accueil"], ["tournois", "Tournois"], ["matchs", "Matchs"], ["joueurs", "Joueurs"], ["equipes", "Équipes"],
   ["agents", "Agents"], ["cartes", "Cartes"], ["armes", "Armes"], ["labo", "Labo"],
 ];

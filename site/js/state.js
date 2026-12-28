@@ -5,10 +5,18 @@ import { quote } from "./parameters.js";
 
 export const game = "valorant";
 export let params = {};
-export let seasons = [];
+export let season;
 export let images = { agents: {}, maps: {}, weapons: {}, teams: {} };
+export let teams = new Map();
 
-export function setContext(context) { seasons = context.seasons; images = context.images; }
+export const REGIONS = { americas: "Americas", emea: "EMEA", pacific: "Pacific", china: "China" };
+
+// Le site montre la dernière saison du circuit principal, et elle seule.
+export function setContext(context) {
+  season = context.season;
+  images = context.images;
+  teams = new Map((context.teams ?? []).map((team) => [team.team, team]));
+}
 
 export function parse(hash) {
   const [path, search] = hash.replace(/^#\/?/, "").split("?");
@@ -22,41 +30,38 @@ function address(parts, values) {
   const search = new URLSearchParams(clean(values)).toString();
   return `#/${parts.filter(Boolean).map(encodeURIComponent).join("/")}${search ? `?${search}` : ""}`;
 }
-// Un lien garde l'année et le circuit choisis ; le reste des filtres est à la page.
-export const to = (page, id, values = {}) => address([game, page, id], { annee: params.annee, circuit: params.circuit, ...values });
+// Un lien garde la région choisie ; le reste des filtres est à la page.
+export const to = (page, id, values = {}) => address([game, page, id], { region: params.region, ...values });
 export function keepUrl() {
   const { parts } = parse(location.hash);
   history.replaceState(null, "", address(parts, params));
 }
 
-export const latest = () => seasons[0]?.season;
-export const year = () => params.annee === "toutes" ? null : Number(params.annee) || latest();
-export function circuit() {
-  if (params.circuit === "tous") return null;
-  if (params.circuit) return params.circuit === "gc" ? "game_changers" : "open";
-  // Une année sans match du circuit principal montre ce qu'elle a.
-  const known = seasons.find((entry) => entry.season === year());
-  return known && !known.open ? null : "open";
-}
-export const seasonName = () => year() ? `Saison ${year()}` : "Toutes les saisons";
+export const region = () => Object.hasOwn(REGIONS, params.region ?? "") ? params.region : null;
+export const isGameChangers = () => params.region === "gc";
 
 const FIELDS = { equipe: "team", agent: "agent", carte: "map_name" };
 
-// Le WHERE commun aux tables de faits. Une compétition choisie suffit à se situer.
-export function where({ alias = "", use = [], ignore = [] } = {}) {
-  const at = alias ? `${alias}.` : "";
-  const found = ["TRUE"];
-  if (params.competition && !ignore.includes("competition")) found.push(`${at}tournament_name = ${quote(params.competition)}`);
-  else {
-    if (year()) found.push(`${at}season = ${year()}`);
-    if (circuit()) found.push(`${at}circuit = '${circuit()}'`);
+// Le WHERE commun aux tables de faits.
+//
+// `sheet` : la table est une feuille de joueur, la région est celle de son équipe.
+// Ailleurs, une rencontre appartient à la région de chacune de ses deux équipes.
+// `fiche` : la page parle d'une équipe ou d'un joueur, sa région est déjà dite.
+export function where({ use = [], sheet = false, fiche = false, competition = params.competition, circuit } = {}) {
+  const found = [`season = ${Number(season)}`];
+  if (competition) found.push(`tournament_name = ${quote(competition)}`);
+  else if (circuit) found.push(`circuit = ${quote(circuit)}`);
+  else if (!fiche) found.push(`circuit = '${isGameChangers() ? "game_changers" : "open"}'`);
+  if (region() && !fiche) {
+    const local = `SELECT team FROM dim_team WHERE region = ${quote(region())}`;
+    found.push(sheet ? `team IN (${local})` : `series_key IN (SELECT series_key FROM fct_series WHERE side_1_team IN (${local}) OR side_2_team IN (${local}))`);
   }
   for (const name of use) {
     if (!params[name]) continue;
     if (name === "role") {
       const agents = Object.entries(images.agents).filter(([, agent]) => agent.role === params.role).map(([agent]) => quote(agent));
-      found.push(`${at}agent IN (${agents.join(", ") || "''"})`);
-    } else found.push(`${at}${FIELDS[name]} = ${quote(params[name])}`);
+      found.push(`agent IN (${agents.join(", ") || "''"})`);
+    } else found.push(`${FIELDS[name]} = ${quote(params[name])}`);
   }
   return found.join(" AND ");
 }

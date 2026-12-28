@@ -1,15 +1,17 @@
 import { hideTip } from "./charts.js";
 import { dashboards } from "./dashboards.js";
-import { images, manifest, open, readManifest, seasons } from "./db.js";
+import { images, manifest, open, readManifest, season, teams } from "./db.js";
 import { h } from "./dom.js";
 import { editor } from "./editor.js";
 import { explorer } from "./explorer.js";
 import { GAMES, PAGES } from "./games.js";
 import { home, picker } from "./pages/home.js";
 import { matchList, matchPage } from "./pages/matches.js";
+import { mapPage } from "./pages/map.js";
 import { agentList, mapList, weaponList } from "./pages/meta.js";
 import { playerList, playerPage } from "./pages/players.js";
 import { teamList, teamPage } from "./pages/teams.js";
+import { tournamentList, tournamentPage } from "./pages/tournaments.js";
 import { openSearch } from "./search.js";
 import { params, parse, setContext, setParams, to } from "./state.js";
 
@@ -17,11 +19,12 @@ const page = document.getElementById("page");
 const top = document.getElementById("top");
 const foot = document.getElementById("foot");
 // L'onglet du menu à allumer pour une fiche.
-const PARENTS = { match: "matchs", joueur: "joueurs", equipe: "equipes", partage: "labo" };
+const PARENTS = { match: "matchs", joueur: "joueurs", equipe: "equipes", tournoi: "tournois", carte: "cartes", partage: "labo" };
 
 const VIEWS = {
   "": () => home(page), matchs: () => matchList(page), match: (id) => matchPage(page, id),
   joueurs: () => playerList(page), joueur: (id) => playerPage(page, id), equipes: () => teamList(page), equipe: (id) => teamPage(page, id),
+  tournois: () => tournamentList(page), tournoi: (id) => tournamentPage(page, id), carte: (id) => mapPage(page, id),
   agents: () => agentList(page), cartes: () => mapList(page), armes: () => weaponList(page),
   labo: (id) => id === "tables" ? explorer(page, params.table) : id === "sql" ? editor(page, new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined))) : dashboards(page, id),
   partage: (id) => dashboards(page, null, id),
@@ -47,17 +50,17 @@ function footer(found) {
 }
 
 function credits() {
-  const files = new Map(Object.entries(images.teams).map(([team, logo]) => [logo.source, { team, ...logo }]));
+  const files = new Map(Object.entries(images.teams).map(([team, logo]) => [logo.logo, { team, ...logo }]));
   page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "Crédits des images"),
-    h("p", { class: "muted", style: "max-width:75ch" }, "Agents, cartes et armes : Riot Games. Logos : Wikimedia Commons, sous les licences ci-dessous ; ils restent les marques de leurs équipes et ne servent qu'à les désigner. Certains sont recadrés et réduits. Une équipe sans logo libre porte un blason à ses initiales, dessiné par le site."),
-    h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Équipe", "Auteur", "Licence", "Fichier"].map((title) => h("th", { scope: "col" }, title)))),
-      h("tbody", {}, [...files.values()].map((file) => h("tr", {}, h("td", {}, file.team), h("td", {}, file.author), h("td", {}, file.licence), h("td", {}, h("a", { href: file.source }, "Wikimedia Commons")))))))));
+    h("p", { class: "muted", style: "max-width:75ch" }, "Agents, cartes et armes : Riot Games. Logos : GRID et, à défaut, Wikimedia Commons. Ils restent les marques de leurs équipes et ne servent qu'à les désigner. Ils sont recadrés et réduits. Une équipe sans logo connu porte un blason à ses initiales, dessiné par le site."),
+    h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Équipe", "Provenance", "Auteur et licence"].map((title) => h("th", { scope: "col" }, title)))),
+      h("tbody", {}, [...files.values()].map((file) => h("tr", {}, h("td", {}, file.team), h("td", {}, file.licence ? h("a", { href: file.source }, "Wikimedia Commons") : file.source), h("td", {}, file.licence ? `${file.author}, ${file.licence}` : "Marque de l'équipe"))))))));
 }
 
 // Les adresses de la première version du site mènent toujours quelque part.
 const MOVED = { dashboards: "labo", explorer: "labo/tables", requete: "labo/sql", partage: "partage" };
 
-const ready = open().then(() => setContext({ seasons, images }));
+const ready = open().then(() => setContext({ season, images, teams }));
 ready.catch(() => {});
 let turn = 0;
 
@@ -87,7 +90,7 @@ async function route() {
   header(current);
   document.title = `${parts[2] && !name.startsWith("match") && !["labo", "partage"].includes(name) ? parts[2] : (PAGES.find(([id]) => id === current)?.[1] ?? "Valorant")} — Esports Data Valorant`;
   try {
-    if (!manifest?.tables || !seasons) page.replaceChildren(h("div", { class: "wrap" }, h("p", { class: "state" }, "Chargement de la base dans le navigateur…")));
+    if (!manifest?.tables || !season) page.replaceChildren(h("div", { class: "wrap" }, h("p", { class: "state" }, "Chargement de la base dans le navigateur…")));
     await ready;
     if (mine !== turn) return;
     footer(manifest);

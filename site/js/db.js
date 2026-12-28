@@ -9,7 +9,8 @@ import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0
 let connection;
 export let manifest;
 export let images;
-export let seasons;
+export let season;
+export let teams;
 
 export async function readImages() {
   const response = await fetch("img/valorant/index.json", { cache: "no-cache" });
@@ -49,8 +50,8 @@ export async function open() {
     await connection.query(`CREATE TABLE "${table.name}" AS SELECT * FROM read_parquet('${table.file}')`);
     await database.dropFile(table.file);
   }
-  seasons = (await query("SELECT season, count(*) AS matches, count(*) FILTER (WHERE circuit = 'open') AS open FROM fct_series WHERE season IS NOT NULL GROUP BY 1 ORDER BY 1 DESC")).rows
-    .map(([season, matches, main]) => ({ season, matches, open: main }));
+  [{ season }] = await records("SELECT max(season) AS season FROM fct_series WHERE circuit = 'open'");
+  teams = await records("SELECT * FROM dim_team");
   await connection.query("SET enable_external_access = false");
   await connection.query("SET lock_configuration = true");
 }
@@ -69,6 +70,11 @@ function plain(value, kind) {
   if (kind === "number") return Number(value);
   if (kind === "text" && typeof value === "object") return JSON.stringify(value, (_, inner) => typeof inner === "bigint" ? Number(inner) : inner);
   return value;
+}
+
+export async function records(sql) {
+  const result = await query(sql);
+  return result.rows.map((row) => Object.fromEntries(row.map((value, index) => [result.columns[index].name, value])));
 }
 
 export async function query(sql) {

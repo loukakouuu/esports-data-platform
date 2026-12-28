@@ -246,9 +246,20 @@ sombre seulement. Ajouter un jeu : `games.js`.
 
 - **Images** : `analysis/fetch_images.py` écrit `site/img/`. Assets Riot par
   valorant-api.com, avec la mention « Legal Jibber Jabber » au pied de page ;
-  logos de Wikimedia Commons sous licence libre seulement, crédités dans
-  `#/credits`. Pas de logo libre : un blason dessiné, jamais un logo pris ailleurs.
-- **Seule 2026 est couverte** ; 2025 n'a que trois matchs Game Changers.
+  logos de GRID (`logoUrl`, demandé par l'auteur le 2026-12-28), Commons en
+  secours. Ce sont des marques : provenance dans `#/credits`, blason dessiné sinon.
+- **Seule 2026 est montrée** (décision de l'auteur) : aucun choix d'année, la
+  saison est la plus récente du circuit principal.
+- **Région** : celle de l'équipe, tous tournois confondus, par la graine
+  `valorant_team` (région, abréviation, identifiant GRID). Une équipe absente fait
+  échouer `assert_equipes_toutes_situees`. La ligue chinoise n'a pas de match ici,
+  seulement les totaux GRID par joueur : le site le dit.
+- **Rating** maison dans `fct_player_map`, formule au README. Ne jamais le
+  présenter comme celui de vlr.gg.
+- **Affiche d'un tournoi** : `tournament.js` déduit phases, côtés et podium du code
+  des pages de match (`CHAMP26GrA 0003`, `… R02-M001`) et des défaites subies.
+- **Recherche** : `words.js` (purs calculs), `lexicon.js` (les noms),
+  `conditions.js` (nom vers SQL, rejoué en CI).
 
 `site/`, sans bundler ni dépendance installée : DuckDB-WASM 1.32.0 depuis
 jsDelivr, tout le reste en modules écrits à la main.

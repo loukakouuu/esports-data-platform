@@ -103,18 +103,28 @@ meilleurs joueurs, équipes, agents et cartes. Seul Valorant est ouvert ;
 Counter-Strike et Dota 2 sont annoncés, sans page derrière.
 
 - **Matchs, joueurs, équipes, agents, cartes, armes** : des listes à filtrer
-  (année, circuit, compétition, équipe, rôle, agent, carte), et une fiche par
-  match, par joueur et par équipe. Les filtres vivent dans l'adresse : un lien
-  copié rouvre la même vue.
-- **Recherche** (`Ctrl+K`) : un nom, ou plusieurs. « neon haven » donne les
-  joueurs de Neon sur Haven.
+  par région (Americas, EMEA, Pacific, China, Game Changers) et par tournoi, et
+  une fiche par match, joueur, équipe et carte : compositions, agents, meilleurs
+  joueurs et équipes. Les filtres vivent dans l'adresse : un lien copié rouvre la
+  même vue.
+- **Tournois** : l'affiche de chaque compétition, poules et tableaux compris,
+  reconstruite à partir des seuls matchs.
+- **Recherche** (`Ctrl+K`, et dans chaque liste) : fautes de frappe et
+  abréviations admises, plusieurs noms à la fois. « marteen vandal » donne les
+  kills de marteen au Vandal.
 - **Labo** : six dashboards à copier ou à recomposer, partageables par un lien qui
   les contient en entier ; les tables, avec tri et recherche ; du SQL, son
   graphique et son export CSV. `$annee`, `$competition`, `$equipe`, `$carte`,
   `$agent`, `$joueur` ou `$manches_min` dans une requête devient un filtre.
 
-L'année se choisit partout, mais les matchs ne couvrent que 2026 : 2025 n'en a
-que trois, de Game Changers.
+Le site ne montre que la saison 2026, la seule couverte.
+
+**Le Rating est celui de ce projet**, pas celui de vlr.gg, dont la formule n'est
+pas publiée. 1,00 est le joueur moyen du circuit sur la saison. Il pondère, chacun
+rapporté à la moyenne, les kills par manche (0,35), les manches sans mourir (0,15),
+l'ADR (0,20) et le KAST (0,30), puis ajoute la moitié du solde des duels
+d'ouverture par manche. Il se calcule par carte, dans
+[`fct_player_map`](transform/models/marts/fct_player_map.sql).
 
 ```bash
 uv run python analysis/fetch_images.py           # site/img : agents, cartes, armes, logos
@@ -135,9 +145,10 @@ GRID. Le moteur vient de jsDelivr au premier chargement.
 
 **Images.** Agents, cartes et armes appartiennent à Riot Games et sont employés
 selon sa politique « Legal Jibber Jabber », sans but commercial. Les logos
-viennent de Wikimedia Commons, sous licence libre ou dans le domaine public ; le
-site en donne l'auteur et la licence. Une équipe sans logo libre porte un blason à
-ses initiales. Les polices Barlow sont sous licence OFL.
+viennent de GRID et, pour une équipe qui y manque, de Wikimedia Commons. Ils
+restent les marques de leurs équipes et ne servent qu'à les désigner ; la page des
+crédits dit d'où vient chacun. Une équipe sans logo porte un blason à ses
+initiales. Les polices Barlow sont sous licence OFL.
 
 > Esports Data was created under Riot Games' "Legal Jibber Jabber" policy using
 > assets owned by Riot Games. Riot Games does not endorse or sponsor this project.

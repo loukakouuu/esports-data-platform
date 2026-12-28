@@ -57,6 +57,8 @@ NOTES = {
     "player_name": "Pseudo affiché",
     "rounds_played": "Manches jouées",
     "rounds_with_hit": "Manches où l'arme a touché au moins une fois",
+    "rating": "Rating du projet : 1,00 pour le joueur moyen de son circuit",
+    "region": "Ligue régionale de l'équipe : americas, emea, pacific ou china",
     "season": "Année de début du tournoi",
     "series_key": "Identifiant d'une rencontre (Bo1, Bo3 ou Bo5)",
     "side": "Camp 1 ou 2 de la feuille de match ; attaque ou défense chez GRID",
@@ -79,6 +81,16 @@ class Export:
     public: bool = True
 
 
+LAST_TEAM = """coalesce(
+    arg_max(teams.team, scheduled_at),
+    regexp_replace(arg_max(joueurs.team, scheduled_at), ' \\(\\d+\\)$', '')
+)"""
+JOIN_TEAM = """LEFT JOIN staging.valorant_team AS teams
+    ON lower(regexp_replace(joueurs.team, ' \\(\\d+\\)$', ''))
+        IN (lower(teams.grid_name), lower(teams.team))"""
+"""GRID suffixe certains noms d'équipe, et en tire d'autres de leurs partenaires."""
+
+
 def _with_tournament(table: str) -> str:
     """La table, plus le nom et la saison du tournoi : la jointure que tout le monde ferait."""
     return f"""
@@ -94,6 +106,12 @@ def _with_tournament(table: str) -> str:
 
 
 EXPORTS = (
+    Export(
+        "dim_team",
+        LIQUIPEDIA,
+        "Les équipes du circuit d'élite : abréviation et région, tenues par le projet.",
+        "SELECT team, short_name, region FROM staging.valorant_team",
+    ),
     Export(
         "dim_tournament",
         LIQUIPEDIA,
@@ -143,25 +161,30 @@ EXPORTS = (
         "agg_player_weapon",
         GRID,
         "Totaux d'un joueur par arme sur la saison, circuit d'élite.",
-        """
+        f"""
         SELECT season, player_key, arg_max(player_name, scheduled_at) AS player_name,
-            arg_max(team, scheduled_at) AS last_team, weapon,
+            {LAST_TEAM} AS last_team, weapon,
             sum(kills) AS kills, sum(damage) AS damage, sum(hits) AS hits,
             sum(rounds_with_hit) AS rounds_with_hit
-        FROM marts.fct_player_weapon GROUP BY season, player_key, weapon
+        FROM marts.fct_player_weapon AS joueurs {JOIN_TEAM}
+        GROUP BY season, player_key, weapon
         """,
     ),
     Export(
         "agg_player_survival",
         GRID,
-        "Survie d'un joueur sur la saison, et fois où il finit seul survivant.",
-        """
+        "La saison d'un joueur chez GRID, ligue chinoise comprise : duels et survie.",
+        f"""
         SELECT season, player_key, arg_max(player_name, scheduled_at) AS player_name,
-            arg_max(team, scheduled_at) AS last_team, count(*) AS rounds_played,
+            {LAST_TEAM} AS last_team, mode(upper(agent[1]) || agent[2:]) AS main_agent,
+            count(DISTINCT joueurs.map_key) AS maps_played, count(*) AS rounds_played,
+            sum(kills) AS kills, sum(deaths) AS deaths,
+            count(*) FILTER (WHERE first_kill) AS first_kills,
             count(*) FILTER (WHERE survived) AS rounds_survived,
             count(*) FILTER (WHERE last_standing) AS last_standing,
             count(*) FILTER (WHERE last_standing AND won_round) AS last_standing_won
-        FROM marts.fct_player_round GROUP BY season, player_key
+        FROM marts.fct_player_round AS joueurs {JOIN_TEAM}
+        GROUP BY season, player_key
         """,
     ),
     Export(

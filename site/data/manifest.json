@@ -9,6 +9,31 @@
  "complete": false,
  "tables": [
   {
+   "name": "dim_team",
+   "source": "Liquipedia",
+   "description": "Les équipes du circuit d'élite : abréviation et région, tenues par le projet.",
+   "file": "dim_team.parquet",
+   "bytes": 1573,
+   "rows": 75,
+   "columns": [
+    {
+     "name": "team",
+     "type": "VARCHAR",
+     "note": null
+    },
+    {
+     "name": "short_name",
+     "type": "VARCHAR",
+     "note": null
+    },
+    {
+     "name": "region",
+     "type": "VARCHAR",
+     "note": "Ligue régionale de l'équipe : americas, emea, pacific ou china"
+    }
+   ]
+  },
+  {
    "name": "dim_tournament",
    "source": "Liquipedia",
    "description": "Un tournoi par ligne, tous niveaux confondus.",
@@ -443,7 +468,7 @@
    "source": "Liquipedia",
    "description": "La feuille d'un joueur sur une carte.",
    "file": "fct_player_map.parquet",
-   "bytes": 305860,
+   "bytes": 332600,
    "rows": 14770,
    "columns": [
     {
@@ -585,6 +610,11 @@
      "name": "first_kills_per_round",
      "type": "DOUBLE",
      "note": null
+    },
+    {
+     "name": "rating",
+     "type": "DOUBLE",
+     "note": "Rating du projet : 1,00 pour le joueur moyen de son circuit"
     },
     {
      "name": "player_map_key",
@@ -808,7 +838,7 @@
    "source": "Liquipedia",
    "description": "La saison d'un joueur : totaux et taux.",
    "file": "agg_player_season.parquet",
-   "bytes": 40662,
+   "bytes": 40646,
    "rows": 406,
    "columns": [
     {
@@ -943,7 +973,7 @@
    "source": "GRID",
    "description": "Totaux d'un joueur par arme sur la saison, circuit d'élite.",
    "file": "agg_player_weapon.parquet",
-   "bytes": 64915,
+   "bytes": 64567,
    "rows": 8378,
    "columns": [
     {
@@ -996,9 +1026,9 @@
   {
    "name": "agg_player_survival",
    "source": "GRID",
-   "description": "Survie d'un joueur sur la saison, et fois où il finit seul survivant.",
+   "description": "La saison d'un joueur chez GRID, ligue chinoise comprise : duels et survie.",
    "file": "agg_player_survival.parquet",
-   "bytes": 8939,
+   "bytes": 12470,
    "rows": 384,
    "columns": [
     {
@@ -1017,9 +1047,34 @@
      "note": null
     },
     {
+     "name": "main_agent",
+     "type": "VARCHAR",
+     "note": null
+    },
+    {
+     "name": "maps_played",
+     "type": "BIGINT",
+     "note": null
+    },
+    {
      "name": "rounds_played",
      "type": "BIGINT",
      "note": "Manches jouées"
+    },
+    {
+     "name": "kills",
+     "type": "BIGINT",
+     "note": null
+    },
+    {
+     "name": "deaths",
+     "type": "BIGINT",
+     "note": null
+    },
+    {
+     "name": "first_kills",
+     "type": "BIGINT",
+     "note": "Fois où le joueur a fait le premier kill de la manche"
     },
     {
      "name": "rounds_survived",

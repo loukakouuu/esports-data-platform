@@ -6,7 +6,8 @@ import { toCsv } from "../../site/js/dom.js";
 import { bind, parametersIn } from "../../site/js/parameters.js";
 import { setContext, setParams, to, where } from "../../site/js/state.js";
 import { decode, encode } from "../../site/js/store.js";
-import { combine } from "../../site/js/words.js";
+import { phases, podium, qualified } from "../../site/js/tournament.js";
+import { find, fold, typos, understand } from "../../site/js/words.js";
 
 test("une valeur de filtre reste une chaîne SQL", () => {
   assert.equal(bind("x = $joueur", { joueur: "a' OR '1'='1" }), "x = 'a'' OR ''1''=''1'");
@@ -46,27 +47,67 @@ test("le CSV échappe les séparateurs et désamorce les formules", () => {
   assert.equal(toCsv({ columns, rows: [['a,"b"', -1], ["=1+1", null]] }), 'nom,n\r\n"a,""b""",-1\r\n\'=1+1,');
 });
 
-const seasons = [{ season: 2026, open: 556 }, { season: 2025, open: 0 }];
+const entry = (kind, value, ...also) => ({ kind, value, keys: [value, ...also].map(fold) });
+const ENTRIES = [entry("joueur", "Marteen"), entry("joueur", "Neon"), entry("equipe", "NRG"), entry("equipe", "Karmine Corp", "KC"), entry("agent", "Neon"), entry("carte", "Haven"), entry("arme", "vandal"), entry("joueur", "t3xture")];
+const values = (text) => understand(text, ENTRIES)?.map((group) => group.map((found) => found.value)) ?? null;
 
-test("deux noms reconnus dans la recherche font une combinaison, un seul non", () => {
-  const entries = [{ key: "neon", filter: ["agent", "Neon"] }, { key: "haven", filter: ["carte", "Haven"] }, { key: "t1", filter: ["equipe", "T1"] }];
-  assert.deepEqual(combine("Neon Haven 2026", entries, seasons), { agent: "Neon", carte: "Haven", annee: "2026" });
-  assert.equal(combine("neon", entries, seasons), null);
-  assert.equal(combine("t10 havens", entries, seasons), null);
+test("la recherche pardonne les fautes et connaît les abréviations", () => {
+  assert.deepEqual(values("marteen"), [["Marteen"]]);
+  assert.deepEqual(values("MARTEN"), [["Marteen"]]);
+  assert.deepEqual(values("vnadal"), [["vandal"]]);
+  assert.deepEqual(values("kc"), [["Karmine Corp"]]);
+  assert.equal(typos("haven", "havne"), 1);
+  assert.equal(find("zzzz", ENTRIES).length, 0);
 });
 
-test("une année sans circuit principal montre ce qu'elle a", () => {
-  setContext({ seasons, images: { agents: {} } });
+test("plusieurs noms se combinent, un mot inconnu annule tout", () => {
+  assert.deepEqual(values("marteen vandal"), [["Marteen"], ["vandal"]]);
+  assert.deepEqual(values("karmine corp sur haven"), [["Karmine Corp"], ["Haven"]]);
+  // Neon est à la fois un joueur et un agent : la table choisira.
+  assert.deepEqual(understand("neon", ENTRIES)[0].map((found) => found.kind), ["joueur", "agent"]);
+  assert.equal(values("haven qwertyuiop"), null);
+});
+
+test("la région porte sur l'équipe, et une fiche l'ignore", () => {
+  setContext({ season: 2026, images: { agents: {} } });
   setParams({});
-  assert.equal(where(), "TRUE AND season = 2026 AND circuit = 'open'");
-  setParams({ annee: "2025" });
-  assert.equal(where(), "TRUE AND season = 2025");
-  setParams({ annee: "toutes", circuit: "tous" });
-  assert.equal(where(), "TRUE");
+  assert.equal(where(), "season = 2026 AND circuit = 'open'");
+  setParams({ region: "gc" });
+  assert.equal(where(), "season = 2026 AND circuit = 'game_changers'");
+  setParams({ region: "emea" });
+  assert.match(where({ sheet: true }), /team IN \(SELECT team FROM dim_team WHERE region = 'emea'\)$/);
+  assert.match(where(), /side_1_team IN .* OR side_2_team IN /);
+  assert.equal(where({ fiche: true }), "season = 2026");
 });
 
 test("une valeur venue de l'adresse ne sort pas de sa chaîne SQL", () => {
-  setParams({ annee: "2026; DROP", competition: "x' OR 1=1 --", equipe: "o'n" });
-  assert.equal(where({ use: ["equipe"] }), "TRUE AND tournament_name = 'x'' OR 1=1 --' AND team = 'o''n'");
-  assert.equal(to("joueur", "a/b", {}), "#/valorant/joueur/a%2Fb?annee=2026%3B+DROP");
+  setParams({ region: "x' OR 1=1", competition: "x' OR 1=1 --", equipe: "o'n" });
+  assert.equal(where({ use: ["equipe"] }), "season = 2026 AND tournament_name = 'x'' OR 1=1 --' AND team = 'o''n'");
+  setParams({ region: "emea" });
+  assert.equal(to("joueur", "a/b"), "#/valorant/joueur/a%2Fb?region=emea");
+});
+
+// Un petit tournoi : `code` place le match, `score` donne le vainqueur.
+let clock = 0;
+const match = (code, a, b, score) => ({ tournament_name: "Essai", page_title: `Match:ID ${code}`, played_at: clock += 1, side_1_team: a, side_2_team: b, side_1_maps: score[0], side_2_maps: score[1], winning_side: score[0] > score[1] ? 1 : 2 });
+
+test("un tableau à double élimination retrouve ses côtés et son podium", () => {
+  const found = phases([
+    match("P R01-M001", "A", "B", [2, 0]), match("P R01-M002", "C", "D", [2, 1]), match("P R02-M001", "A", "C", [2, 1]),
+    match("P R02-M002", "B", "D", [2, 0]), match("P R03-M001", "C", "B", [0, 2]), match("P R04-M001", "A", "B", [1, 3]),
+  ]);
+  assert.deepEqual(found[0].sides.map((side) => side.map((round) => round.length)), [[2, 1], [1, 1]]);
+  assert.deepEqual(podium(found), ["B", "A", "C"]);
+});
+
+test("un tableau sans finale unique qualifie au lieu de couronner", () => {
+  const found = phases([match("P R01-M001", "A", "B", [2, 0]), match("P R01-M002", "C", "D", [2, 1])]);
+  assert.deepEqual(podium(found), []);
+  assert.deepEqual(qualified(found), ["A", "C"]);
+});
+
+test("les poules se classent aux victoires puis à la différence de cartes", () => {
+  const [pool] = phases([match("GrA 0001", "A", "B", [2, 0]), match("GrA 0002", "B", "C", [2, 1]), match("GrA 0003", "C", "A", [2, 1]), match("GrB 0001", "X", "Y", [2, 1])]);
+  assert.deepEqual(pool.tables.map((table) => table.name), ["Groupe A", "Groupe B"]);
+  assert.deepEqual(pool.tables[0].rows.map((row) => [row.team, row.won, row.mapsWon - row.mapsLost]), [["A", 1, 1], ["C", 1, 0], ["B", 1, -1]]);
 });
