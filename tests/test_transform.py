@@ -31,6 +31,7 @@ from ingestion.sources.liquipedia import (
 from ingestion.sources.liquipedia_matches import LINKS, LiquipediaMatchPages
 from ingestion.sources.opendota import OpenDotaProMatches
 from tests.conftest import FakeMediaWikiApi, FakeProMatchesApi, load_liquipedia_corpus
+from tests.test_grid import CIRCUIT, FakeGrid
 from tests.test_liquipedia_matches import FINALE, HIER, FakeMatchWiki, lien, tournoi
 from tests.test_match_page import page_capturee
 
@@ -70,6 +71,8 @@ def _ingerer(chemin: Path, fake_api: FakeProMatchesApi, settings: Settings) -> N
         )
         runner.run(matchs, warehouse, max_pages=10)
         matchs.close()
+
+        FakeGrid(CIRCUIT).ingest(warehouse)
 
 
 def _dbt(commande: str, chemin: Path, tmp_path: Path) -> subprocess.CompletedProcess[str]:
@@ -251,3 +254,58 @@ def test_les_cartes_valorant_rejoignent_les_matchs_dota_dans_la_table_commune(
         )
 
     assert par_discipline == {"dota2": 14, "valorant": 4}
+
+
+def test_la_saison_d_un_joueur_additionne_ses_cartes(
+    entrepot_peuple: Path, tmp_path: Path
+) -> None:
+    """Dix joueurs, et des totaux qui retombent sur les manches réellement jouées."""
+    assert _dbt("build", entrepot_peuple, tmp_path).returncode == 0
+
+    with Warehouse.open(entrepot_peuple) as warehouse:
+        saison = warehouse.query(
+            "SELECT count(*), min(maps_played), max(maps_played), "
+            "min(rounds_played), max(rounds_played), sum(first_deaths), sum(first_kills) "
+            "FROM marts.agg_player_season WHERE circuit = 'open'"
+        )
+        clutchs = warehouse.query(
+            "SELECT (SELECT sum(clutches_won) FROM marts.agg_player_season), "
+            "(SELECT count(clutch_player) FROM marts.fct_round)"
+        )
+
+    # Une première mort et un premier kill par manche, 86 manches.
+    assert saison == [(10, 4, 4, 86, 86, 86, 86)]
+    assert clutchs[0][0] == clutchs[0][1]
+
+
+# -- GRID : armes et survie ------------------------------------------------------
+
+
+def test_une_arme_garde_ses_kills_ses_degats_et_ses_blessures(
+    entrepot_peuple: Path, tmp_path: Path
+) -> None:
+    """Deux rencontres identiques : b2 blesse au Sheriff sans tuer, et doit rester."""
+    assert _dbt("build", entrepot_peuple, tmp_path).returncode == 0
+
+    with Warehouse.open(entrepot_peuple) as warehouse:
+        sheriff = warehouse.query(
+            "SELECT player_name, sum(kills), sum(damage), sum(hits), sum(rounds_with_hit) "
+            "FROM marts.fct_player_weapon WHERE weapon = 'sheriff' GROUP BY 1 ORDER BY 1"
+        )
+
+    assert sheriff == [("B2", 0, 110, 2, 2), ("R1", 4, 600, 8, 2)]
+
+
+def test_le_dernier_debout_est_seul_survivant_de_son_equipe(
+    entrepot_peuple: Path, tmp_path: Path
+) -> None:
+    """Une équipe décimée n'a pas de dernier debout : l'ordre des morts est inconnu."""
+    assert _dbt("build", entrepot_peuple, tmp_path).returncode == 0
+
+    with Warehouse.open(entrepot_peuple) as warehouse:
+        debout = warehouse.query(
+            "SELECT DISTINCT round_number, player_name, won_round "
+            "FROM marts.fct_player_round WHERE last_standing ORDER BY 1"
+        )
+
+    assert debout == [(1, "R1", True), (2, "R2", False)]

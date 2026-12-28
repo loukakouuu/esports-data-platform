@@ -55,3 +55,22 @@ sources:
             data_tests: [not_null]
           - name: status
             data_tests: [not_null]
+
+      - name: grid_series
+        description: Rencontres Valorant listées par GRID, tous circuits confondus.
+        columns:
+          - name: series_id
+            data_tests: [unique, not_null]
+
+      - name: grid_series_states
+        description: >
+          État final d'une rencontre du circuit d'élite, dans la forme où GRID
+          le rend. Le statut dit si la rencontre était lisible.
+        columns:
+          - name: series_id
+            data_tests: [unique, not_null]
+          - name: status
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ["finished", "unfinished", "missing"]

@@ -187,3 +187,70 @@ models:
           - accepted_values:
               arguments:
                 values: ["ban", "pick", "decider"]
+
+  - name: agg_player_season
+    description: >
+      La saison d'un joueur Valorant, par circuit et par niveau de tournoi. La
+      saison est l'année de début du tournoi. Ni les armes ni l'ordre des morts
+      après la première n'y figurent : Liquipedia ne les publie pas.
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [discipline, season, circuit, tier_rank, player]
+    columns:
+      - name: circuit
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["open", "game_changers"]
+      - name: clutches_won
+        description: >
+          Manches gagnées que Liquipedia attribue à un joueur resté seul. Le
+          seuil exact retenu par la source n'est pas documenté.
+      - name: first_death_share
+        description: Part des morts du joueur qui ont été la première de la manche.
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: duelist_share
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: fct_player_round
+    description: >
+      Un joueur sur une manche : kills, survie, et s'il était le dernier des
+      siens encore debout. Source GRID, circuit d'élite.
+    columns:
+      - name: player_round_key
+        data_tests: [unique, not_null]
+      - name: team_survivors
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 5
+
+  - name: fct_player_weapon
+    description: >
+      Kills, dégâts et coups au but d'un joueur, par carte et par arme. Source
+      GRID. Les tirs manqués ne sont pas publiés : aucune précision ne peut en
+      être tirée.
+    columns:
+      - name: player_weapon_key
+        data_tests: [unique, not_null]
+      - name: kills
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+      - name: hits
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0

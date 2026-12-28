@@ -72,3 +72,13 @@ models:
       - unique_combination:
           arguments:
             combination_of_columns: [series_key, veto_order]
+
+  - name: stg_grid__player_rounds
+    description: >
+      Un joueur sur une manche, d'après GRID. Matérialisé en table : le
+      dépliage du JSON est le calcul le plus lourd de la couche.
+    columns:
+      - name: player_round_key
+        data_tests: [unique, not_null]
+      - name: player_name
+        data_tests: [not_null]

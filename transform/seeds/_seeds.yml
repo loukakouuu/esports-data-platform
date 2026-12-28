@@ -47,3 +47,19 @@ seeds:
       - unique_combination:
           arguments:
             combination_of_columns: [discipline, tier_key]
+
+  - name: grid_player_identity
+    description: >
+      Qui est qui chez GRID, quand ni l'identifiant ni le pseudo ne suffisent :
+      changements de pseudo, et identifiants attribués par erreur à deux
+      personnes. Chaque ligne est une décision, avec sa raison.
+    config:
+      column_types:
+        player_id: varchar
+    columns:
+      - name: player_key
+        data_tests: [not_null]
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [player_id, observed_name]
