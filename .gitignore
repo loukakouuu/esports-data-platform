@@ -16,6 +16,9 @@ warehouse/*.duckdb
 warehouse/*.duckdb.wal
 data/raw/
 *.parquet
+# Le site publie ses tables ; le détail GRID, lui, reste local.
+!site/data/*.parquet
+site/data-local/
 
 # dbt
 target/

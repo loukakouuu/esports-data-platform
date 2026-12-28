@@ -37,7 +37,8 @@ quotas et fraîcheurs distincts. Les réconcilier est le cœur du travail.
 l'offre gratuite Riot Games Open Access : GraphQL, clé sur inscription, vingt
 listes et six états de rencontre par minute. Elle seule donne l'arme de chaque
 kill et les survivants de chaque manche. Aucune réponse de GRID n'est versée au
-dépôt : ses conditions de redistribution ne sont pas publiées.
+dépôt : ses conditions de redistribution ne sont pas publiées. Le bilan et le
+site n'en donnent que des totaux par joueur.
 
 Les trois se ressemblent si peu que le noyau ne peut pas les supposer
 semblables : JSON contre wikitexte, identifiant décroissant contre jeton de
@@ -87,6 +88,37 @@ explicitement signalés comme tels.
 L'accès à Liquipedia suit ses conditions d'utilisation : requêtes limitées,
 `User-Agent` identifiant, attribution CC-BY-SA.
 
+## Le site : explorer, interroger, mettre en graphiques
+
+**En ligne : <https://loukakouuu.github.io/esports-data-platform/>**
+
+[`site/`](site/) ouvre les tables Valorant dans le navigateur, sans serveur :
+DuckDB y tourne en WebAssembly, sur moins de 1 Mo de fichiers Parquet.
+
+- **Dashboards** : six prêts à lire (saison, joueurs, fiche joueur, équipes,
+  agents, armes), à copier et modifier, ou à composer soi-même. Les siens restent
+  dans le navigateur et se partagent par un lien qui les contient en entier.
+- **Explorer** : chaque table, ses colonnes, ses lignes, avec tri et recherche.
+- **Requêter** : du SQL, un graphique, un export CSV. Écrire `$competition`,
+  `$equipe`, `$carte`, `$joueur` ou `$manches_min` dans une requête en fait un
+  filtre du dashboard.
+
+```bash
+uv run python analysis/export_site.py            # site/data : la version publiable
+uv run python analysis/export_site.py --complet  # site/data-local : tout, hors dépôt
+python -m http.server 8137 --bind 127.0.0.1 --directory site
+```
+
+Puis ouvrir <http://localhost:8137>. En local, l'export complet passe devant
+s'il existe. Une fois les tables lues, le moteur ferme tout accès aux fichiers et
+au réseau : la requête d'un lien reçu ne peut rien aller chercher. Revers de la
+médaille, les fonctions JSON et de fuseau horaire, qui se chargent à la demande,
+n'y sont pas disponibles.
+
+Les données sont un instantané : elles changent quand on relance l'export. La
+ligue chinoise en est absente côté Liquipedia, et n'apparaît que dans les totaux
+GRID. Le moteur vient de jsDelivr au premier chargement.
+
 ## Architecture
 
 ```
@@ -99,7 +131,8 @@ transform/          Modèles dbt : brut → normalisé → tables d'analyse
   models/staging/   Renommage et typage, sans interprétation
   models/marts/     Dimensions et faits, communs aux disciplines
   seeds/            Correspondances assumées, versionnées et discutables
-analysis/           Bilans tirés des tables d'analyse
+analysis/           Bilans tirés des tables d'analyse, export des tables du site
+site/               Explorateur, SQL et dashboards dans le navigateur
 models/             Modélisation prédictive et backtests (à venir)
 warehouse/          Entrepôt DuckDB (hors dépôt)
 tests/              Tests de code et tests de données

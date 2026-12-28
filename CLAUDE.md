@@ -232,6 +232,23 @@ Riot Games Open Access, servi par GRID : clé gratuite dans `.env`
 
 Le bilan se régénère par `analysis/valorant_season.py --season 2026`.
 
+## Le site (2026-12-28)
+
+`site/`, sans bundler ni dépendance installée : DuckDB-WASM 1.32.0 depuis
+jsDelivr, tout le reste en modules écrits à la main.
+
+- **Deux exports.** `site/data` est versionné et publiable ; `site/data-local`
+  est ignoré par git et contient le détail GRID. `tests/test_site.py` échoue si
+  une colonne plus fine que joueur et saison entre dans la version publique.
+- **Relancer `analysis/export_site.py` après chaque `dbt build`** : le site ne
+  lit pas l'entrepôt.
+- Toute requête de `site/js/presets.js` est rejouée en CI sur les tables publiées.
+- L'accès externe est coupé après le chargement (`enable_external_access`,
+  `lock_configuration`) : json et icu ne peuvent plus se charger.
+- Rien ne passe par `innerHTML` : titres partagés et pseudos sont du texte.
+- `site.yml` publie sur GitHub Pages à chaque poussée qui touche `site/` :
+  <https://loukakouuu.github.io/esports-data-platform/>.
+
 ## Ce que l'environnement a appris
 
 - **Windows, PowerShell.** Python 3.12.10 et uv 0.12.15 installés.

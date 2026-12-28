@@ -59,6 +59,7 @@ select = [
 python_version = "3.12"
 strict = true
 files = ["ingestion", "analysis", "tests"]
+explicit_package_bases = true
 pretty = true
 
 [[tool.mypy.overrides]]

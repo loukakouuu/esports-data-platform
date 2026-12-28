@@ -1,0 +1,89 @@
+"""Les tables du site, et les requêtes livrées avec lui.
+
+Deux choses doivent rester vraies : la version publique ne contient de GRID que
+des totaux par joueur, et chaque requête proposée au visiteur s'exécute sur les
+tables réellement publiées.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import pytest
+
+from analysis.export_site import EXPORTS, GRID, PUBLIC, export
+from tests.test_transform import _dbt, entrepot_peuple
+
+__all__ = ["entrepot_peuple"]
+
+NODE = shutil.which("node")
+PRESETS = Path(__file__).parent / "site" / "presets.mjs"
+DETAIL = {"map_key", "round_key", "series_key", "round_number", "scheduled_at"}
+"""Les colonnes qui trahiraient un grain plus fin que le joueur et la saison."""
+
+
+def _manifeste(dossier: Path) -> dict[str, Any]:
+    contenu: dict[str, Any] = json.loads(
+        (dossier / "manifest.json").read_text(encoding="utf-8")
+    )
+    return contenu
+
+
+def test_la_version_publiee_ne_donne_de_grid_que_des_totaux() -> None:
+    manifeste = _manifeste(PUBLIC)
+
+    assert manifeste["complete"] is False
+    attendues = {item.name for item in EXPORTS if item.public}
+    assert {table["name"] for table in manifeste["tables"]} == attendues
+    assert {fichier.stem for fichier in PUBLIC.glob("*.parquet")} == attendues
+    for table in manifeste["tables"]:
+        if table["source"] == GRID:
+            colonnes = {colonne["name"] for colonne in table["columns"]}
+            assert not colonnes & DETAIL, table["name"]
+
+
+def test_l_export_suit_l_entrepot(entrepot_peuple: Path, tmp_path: Path) -> None:
+    assert _dbt("build", entrepot_peuple, tmp_path).returncode == 0
+
+    with duckdb.connect(str(entrepot_peuple), read_only=True) as connexion:
+        public = export(connexion, tmp_path / "public")
+        complet = export(connexion, tmp_path / "complet", complete=True)
+
+    assert len(complet["tables"]) == len(EXPORTS)
+    assert not (tmp_path / "public" / "fct_player_round.parquet").exists()
+    for table in public["tables"]:
+        chemin = (tmp_path / "public" / table["file"]).as_posix()
+        lues = duckdb.execute(f"SELECT count(*) FROM '{chemin}'").fetchone()
+        assert lues == (table["rows"],)
+        assert table["rows"] > 0, table["name"]
+        # Ni entier sur 128 bits ni fuseau : le navigateur ne les lit pas tels quels.
+        assert not {"HUGEINT", "TIMESTAMP WITH TIME ZONE"} & {
+            colonne["type"] for colonne in table["columns"]
+        }
+
+
+@pytest.mark.skipif(NODE is None, reason="node absent")
+def test_chaque_requete_livree_s_execute_sur_les_tables_publiees() -> None:
+    assert NODE is not None
+    sortie = subprocess.run(
+        [NODE, str(PRESETS)], capture_output=True, encoding="utf-8", check=True
+    ).stdout
+    connexion = duckdb.connect()
+    for table in _manifeste(PUBLIC)["tables"]:
+        chemin = (PUBLIC / table["file"]).as_posix()
+        connexion.execute(f"CREATE VIEW {table['name']} AS FROM '{chemin}'")
+
+    requetes = json.loads(sortie)
+    assert len(requetes) > 50
+    for requete in requetes:
+        resultat = connexion.execute(requete["sql"])
+        colonnes = {colonne[0] for colonne in resultat.description or []}
+        voulues = {requete[cle] for cle in ("x", "y", "serie") if requete.get(cle)}
+        assert voulues <= colonnes, requete["nom"]
+        if not requete.get("filtre"):
+            assert resultat.fetchall(), requete["nom"]
