@@ -11,6 +11,7 @@ import { matchList, matchPage } from "./pages/matches.js";
 import { mapPage } from "./pages/map.js";
 import { agentList, mapList, weaponList } from "./pages/meta.js";
 import { playerList, playerPage } from "./pages/players.js";
+import { predictions } from "./pages/predictions.js";
 import { teamList, teamPage } from "./pages/teams.js";
 import { tournamentList, tournamentPage } from "./pages/tournaments.js";
 import { openSearch } from "./search.js";
@@ -26,7 +27,7 @@ const VIEWS = {
   "": () => home(page), matchs: () => matchList(page), match: (id) => matchPage(page, id),
   joueurs: () => playerList(page), joueur: (id) => playerPage(page, id), equipes: () => teamList(page), equipe: (id) => teamPage(page, id),
   tournois: () => tournamentList(page), tournoi: (id) => tournamentPage(page, id), carte: (id) => mapPage(page, id),
-  agents: () => agentList(page), cartes: () => mapList(page), armes: () => weaponList(page),
+  agents: () => agentList(page), cartes: () => mapList(page), armes: () => weaponList(page), predictions: () => predictions(page),
   labo: (id) => id === "tables" ? explorer(page, params.table) : id === "sql" ? editor(page, new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined))) : dashboards(page, id),
   partage: (id) => dashboards(page, null, id),
 };

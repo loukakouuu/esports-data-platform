@@ -9,5 +9,5 @@ export const GAMES = {
 };
 
 export const PAGES = [
-  ["", t("Accueil")], ["tournois", t("Tournois")], ["equipes", t("Équipes")], ["joueurs", t("Joueurs")], ["agents", t("Méta")], ["labo", t("Labo")],
+  ["", t("Accueil")], ["tournois", t("Tournois")], ["equipes", t("Équipes")], ["joueurs", t("Joueurs")], ["agents", t("Méta")], ["predictions", t("Prédictions")], ["labo", t("Labo")],
 ];

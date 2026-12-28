@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { toCsv } from "../../site/js/dom.js";
+import { pair, winChance } from "../../site/js/elo.js";
 import { COLUMNS, ENGLISH } from "../../site/js/en.js";
 import { bind, parametersIn } from "../../site/js/parameters.js";
 import { setContext, setParams, to, where } from "../../site/js/state.js";
@@ -153,4 +154,31 @@ test("le rôle d'un joueur se lit dans ses agents", () => {
   setContext({ season: 2026, images: catalogue });
   assert.match(roleSql(), /THEN 'Duelliste'.*THEN 'Sentinelle' ELSE 'Polyvalent' END$/);
   assert.deepEqual([...new Set(Object.values(catalogue.agents).map((agent) => agent.role))].filter((role) => !ROLES.includes(role)), []);
+});
+
+test("la page prédit comme le script Python, dans les deux sens", () => {
+  assert.equal(winChance(1500, 1500), 0.5);
+  assert.ok(Math.abs(winChance(1900, 1500) - 10 / 11) < 1e-12);
+  assert.ok(Math.abs(winChance(1612, 1498) + winChance(1498, 1612) - 1) < 1e-12);
+});
+
+test("le face-à-face oppose toujours deux équipes différentes", () => {
+  const teams = ["A", "B", "C"].map((team) => ({ team }));
+  const names = (a, b) => pair(teams, a, b).map((entry) => entry.team);
+  assert.deepEqual(names(), ["A", "B"]);
+  assert.deepEqual(names("C", "B"), ["C", "B"]);
+  assert.deepEqual(names("B", "B"), ["B", "A"]);
+  assert.deepEqual(names("inconnue", "A"), ["B", "A"]);
+});
+
+test("la page avertit contre les paris et connaît chaque modèle publié", () => {
+  const source = readFileSync(new URL("../../site/js/pages/predictions.js", import.meta.url), "utf8");
+  assert.ok(source.includes('t("Aucun usage pour des paris.")'));
+  const { models, calibration } = JSON.parse(readFileSync(new URL("../../site/data/prediction.json", import.meta.url), "utf8"));
+  for (const { name } of models) assert.match(source, new RegExp(`\\b${name}: t\\(`), name);
+  // La page l'écrit en toutes lettres : ces phrases sont à revoir si les mesures changent.
+  assert.ok(models.every((model) => !model.kept));
+  const passed = (part) => models.filter((model) => model[`${part}_gain`] > model[`${part}_error`]).map((model) => model.name);
+  assert.deepEqual([passed("tuning"), passed("test")], [["rating"], ["region"]]);
+  assert.ok(calibration[0].to === 0.55 && calibration[0].observed < 0.5);
 });

@@ -210,10 +210,14 @@ textarea.sql { width: 100%; min-height: 220px; resize: vertical; background: var
 svg.chart { display: block; width: 100%; overflow: visible; } svg.chart text { fill: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; } svg.chart text.value { fill: var(--ink); }
 svg.chart .mark { cursor: default; outline: none; } svg.chart .mark:hover .ink, svg.chart .mark:focus-visible .ink { filter: brightness(1.15); stroke: var(--ink); stroke-width: 1.5; }
 #tip { position: fixed; z-index: 40; pointer-events: none; background: var(--raised); border: 1px solid var(--axis); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); padding: 8px 10px; font-size: 13px; max-width: 280px; } #tip div { display: flex; gap: 8px; align-items: center; } #tip i { width: 12px; height: 3px; border-radius: 2px; flex: none; }
+.duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; background: var(--surface); border-radius: 14px; padding: 20px; }
+.duel .side { display: grid; justify-items: center; gap: 12px; min-width: 0; } .duel select { width: 100%; max-width: 280px; } .duel .side b { font: 700 3.2rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.odds { grid-column: 1 / -1; display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; }
+.prose { max-width: 90ch; margin: 0 0 14px; } .tablewrap + .prose { margin: 14px 0 0; } .limits { list-style: disc; padding-left: 20px; max-width: 90ch; display: grid; gap: 6px; }
 .banner { border: 1px solid var(--axis); border-radius: 10px; padding: 12px 16px; background: var(--surface); }
 .schema { columns: 260px; column-gap: 20px; } .schema details { break-inside: avoid; padding: 4px 0; } .schema summary { cursor: pointer; font-weight: 500; } .schema button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 14px; font: 13px ui-monospace, Consolas, monospace; } .schema button:hover { background: var(--wash); }
 
-@media (max-width: 1180px) { .finder { min-width: 0; } .finder kbd { display: none; } .top nav a { padding-inline: 9px; } }
+@media (max-width: 1180px) { .finder { min-width: 0; } .finder kbd { display: none; } .top nav a { padding-inline: 6px; } .top .finder { padding-inline: 10px; } }
 @media (max-width: 1000px) { .widget, .widget[data-w="4"] { grid-column: span 12; } .widget[data-w="3"] { grid-column: span 6; } .duo, .leaders { grid-template-columns: minmax(0, 1fr); } .hero .inner { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .top { flex-wrap: wrap; column-gap: 10px; } .top nav { order: 5; flex-basis: 100%; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); } .top .finder { min-width: 0; margin-left: auto; padding-inline: 10px; font-size: .9rem; } .finder kbd, .bigsearch kbd { display: none; }

@@ -118,6 +118,8 @@ Counter-Strike et Dota 2 sont annoncés, sans page derrière.
 - **Recherche** (`Ctrl+K`, et dans chaque liste) : fautes de frappe et
   abréviations admises, plusieurs noms à la fois. « marteen vandal » donne les
   kills de marteen au Vandal.
+- **Prédictions** : la probabilité pour deux équipes choisies, le classement de
+  force, et la qualité mesurée du modèle à côté. Aucun usage pour des paris.
 - **Labo** : six dashboards à copier ou à recomposer, partageables par un lien qui
   les contient en entier ; les tables, avec tri et recherche ; du SQL, son
   graphique et son export CSV. `$annee`, `$competition`, `$equipe`, `$carte`,
@@ -132,10 +134,45 @@ l'ADR (0,20) et le KAST (0,30), puis ajoute la moitié du solde des duels
 d'ouverture par manche. Il se calcule par carte, dans
 [`fct_player_map`](transform/models/marts/fct_player_map.sql).
 
+### Ce que vaut la prédiction
+
+Le modèle publié est un Elo simple (K = 24, départ à 1 500), et c'est un résultat :
+rien de plus savant ne l'a battu.
+[`valorant_prediction.py`](analysis/valorant_prediction.py) parcourt les 699 matchs
+du circuit principal 2026 dans l'ordre et prédit chacun avant d'en apprendre le
+résultat. Les réglages se choisissent sur 247 matchs, jusqu'à Masters London ; la
+qualité se mesure sur les 265 suivants.
+
+| Modèle | Vainqueurs trouvés | Perte logarithmique | Brier | Gain au réglage | Gain ensuite |
+|---|---|---|---|---|---|
+| Pile ou face | 50,0 % | 0,693 | 0,250 | | |
+| **Elo simple, publié** | **57,4 %** | **0,670** | **0,238** | | |
+| Elo aux réglages optimisés | 58,1 % | 0,667 | 0,237 | +0,0016 ± 0,0043 | +0,0022 ± 0,0053 |
+| + force par carte, veto connu | 60,4 % | 0,669 | 0,238 | +0,0038 ± 0,0045 | +0,0010 ± 0,0058 |
+| + forme récente | 56,6 % | 0,677 | 0,242 | −0,0011 ± 0,0042 | −0,0076 ± 0,0045 |
+| + Rating des joueurs | 60,0 % | 0,669 | 0,238 | +0,0130 ± 0,0080 | +0,0007 ± 0,0086 |
+| + force de la région | 60,8 % | 0,665 | 0,236 | −0,0001 ± 0,0006 | +0,0047 ± 0,0015 |
+
+Le gain est la perte logarithmique gagnée sur l'Elo simple, ± une erreur type. Un
+signal n'est retenu que s'il gagne plus d'une erreur type deux fois, au réglage puis
+ensuite. Le Rating convainc au réglage et s'évanouit après ; la région fait
+l'inverse, et la garder reviendrait à la choisir sur les matchs qui servent à
+juger. Elle est la première piste à reprendre avec une saison de plus.
+
+Les limites : une seule saison, un avantage mince sur le hasard, et rien sur les
+changements d'effectif ni le format du match. K = 24 vient d'une mesure préalable
+faite sur toute la saison ; le réglage optimisé, K = 40, donne presque le même
+résultat. La grille du Rating et son traitement des équipes sans feuille ont été
+revus après une première lecture des résultats, sans changer la conclusion. Entre
+50 et 55 % annoncés, le favori n'a gagné que 44 % du temps : à ce niveau, le modèle
+ne sait pas. **Aucun usage pour des paris** : les conditions de Riot Games et de
+GRID l'interdisent.
+
 ```bash
 uv run python analysis/fetch_images.py           # site/img : agents, cartes, armes, logos
 uv run python analysis/export_site.py            # site/data : la version publiable
 uv run python analysis/export_site.py --complet  # site/data-local : tout, hors dépôt
+uv run python analysis/valorant_prediction.py    # site/data/prediction.json, après l'export
 python -m http.server 8137 --bind 127.0.0.1 --directory site
 ```
 
@@ -172,9 +209,8 @@ transform/          Modèles dbt : brut → normalisé → tables d'analyse
   models/staging/   Renommage et typage, sans interprétation
   models/marts/     Dimensions et faits, communs aux disciplines
   seeds/            Correspondances assumées, versionnées et discutables
-analysis/           Bilans tirés des tables d'analyse, export et images du site
+analysis/           Bilans, prédiction et son backtest, export et images du site
 site/               Le site : pages par jeu, recherche, dashboards et SQL dans le navigateur
-models/             Modélisation prédictive et backtests (à venir)
 warehouse/          Entrepôt DuckDB (hors dépôt)
 tests/              Tests de code et tests de données
 ```
@@ -315,14 +351,14 @@ devient intéressant, l'historique n'est pas à recollecter.
 - [ ] Valorant — niveau A et années antérieures (suspendu : accès LiquipediaDB à demander)
 - [x] Valorant — [bilan du S-Tier 2026](analysis/valorant_2026.md) : premières morts, survie, duels d'ouverture
 - [ ] Valorant — analyses : cartes, veto, manches
-- [ ] Valorant — classement des équipes et prédiction, avec backtest
+- [x] Valorant — [classement des équipes et prédiction](#ce-que-vaut-la-prédiction), avec backtest
 - [x] Ingestion GRID — Valorant, par Riot Games Open Access : armes et survie
 - [ ] Demande GRID Open Access (CS2 et Dota 2, données officielles)
 - [ ] Rapprochement des tournois OpenDota et Liquipedia
 
 Ce qui n'est pas encore fait : l'essentiel des analyses. Un premier bilan de
-saison existe, la collecte Liquipedia est suspendue faute d'accès adapté, et rien
-n'est encore prédit. Liquipedia ne publie ni les armes
+saison et un modèle de prédiction existent, mais la collecte Liquipedia est
+suspendue faute d'accès adapté. Liquipedia ne publie ni les armes
 ni les survivants ; GRID les donne depuis novembre 2026, ligue chinoise comprise.
 L'ordre des morts après la première et les tirs manqués restent hors de portée :
 l'offre gratuite refuse le téléchargement des événements. Les niveaux B et en

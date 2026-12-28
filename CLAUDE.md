@@ -211,7 +211,7 @@ Trois flux, à lancer dans cet ordre : `liquipedia.valorant.tournaments`, puis
   est branché et éprouvé.
 
 Suite prévue : les analyses (joueurs, agents, cartes, veto, manches, puis
-classement des équipes et prédiction avec backtest). Les tables `marts.fct_*`
+classement des équipes et prédiction avec backtest, faits depuis). Les tables `marts.fct_*`
 existent ; aucun notebook n'est écrit. La voie officielle pour aller plus vite
 serait l'API LiquipediaDB, sur demande approuvée — à déposer par l'auteur.
 
@@ -270,14 +270,21 @@ sombre seulement. Ajouter un jeu : `games.js`.
   (« Requester forbidden ») et ses `roles` sont vides ; Commons n'a presque que
   d'anciens joueurs ; Liquipedia est exclue (vérifié le 2026-12-28). Le rôle
   affiché vient des agents joués (`roleSql`).
-- **Menu** : six onglets. Agents, cartes et armes partagent « Méta » ; la liste des
+- **Menu** : sept onglets. Agents, cartes et armes partagent « Méta » ; la liste des
   matchs existe toujours, sans onglet (demande de l'auteur).
 - **Publication** : `.github/stamp_site.py` ajoute la version à chaque adresse de
   code. Sans lui, le cache de Pages (dix minutes) mêle ancien code et tables neuves.
 - **Prédiction : permise, paris interdits** (FAQ de GRID, règles développeur de
-  Riot, lues le 2026-12-28). Mesure préalable : un Elo sans réglage, sur 512
-  matchs, trouve 58 % des vainqueurs, perte logarithmique 0,673 contre 0,693 au
-  hasard. Rien n'est encore construit.
+  Riot, lues le 2026-12-28). La mention figure en tête de la page, à garder.
+  `analysis/valorant_prediction.py` lit `site/data` et écrit
+  `site/data/prediction.json`, hors du manifeste : **le relancer après chaque
+  export public**, sinon `test_prediction.py` échoue.
+- **Le modèle publié est l'Elo sans réglage** (K = 24) : 57,4 % des vainqueurs sur
+  265 matchs, perte logarithmique 0,670 contre 0,693. Réglages, carte, forme, Rating
+  et région ont été essayés et écartés : un signal doit gagner plus d'une erreur
+  type avant puis après le 1er juillet 2026. La région n'a réussi que la seconde
+  épreuve : à reprendre sur une saison neuve, pas en relâchant la règle. Les
+  matchs de mesure ont été vus : ils ne peuvent plus départager un nouvel essai.
 - **Recherche** : `words.js` (purs calculs), `lexicon.js` (les noms),
   `conditions.js` (nom vers SQL, rejoué en CI).
 
