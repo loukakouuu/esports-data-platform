@@ -6,6 +6,10 @@ export const identifier = (text) => `"${String(text).replaceAll('"', '""')}"`;
 // Les paramètres qu'une requête peut nommer. Un dashboard affiche les filtres que
 // ses requêtes emploient, et eux seuls.
 export const PARAMETERS = {
+  annee: {
+    label: "Année", all: "Toutes", number: true,
+    sql: "SELECT DISTINCT season FROM fct_series WHERE season IS NOT NULL ORDER BY 1 DESC",
+  },
   competition: {
     label: "Compétition", all: "Toutes",
     sql: "SELECT tournament_name FROM fct_series WHERE tournament_name IS NOT NULL GROUP BY 1 ORDER BY min(played_at)",
@@ -14,6 +18,7 @@ export const PARAMETERS = {
     label: "Équipe", all: "Toutes",
     sql: "SELECT DISTINCT team FROM fct_player_map WHERE team IS NOT NULL ORDER BY lower(team)",
   },
+  agent: { label: "Agent", all: "Tous", sql: "SELECT DISTINCT agent FROM fct_player_map WHERE agent IS NOT NULL ORDER BY 1" },
   carte: { label: "Carte", all: "Toutes", sql: "SELECT DISTINCT map_name FROM fct_map WHERE map_name IS NOT NULL ORDER BY 1" },
   joueur: { label: "Joueur", search: true, sql: "SELECT DISTINCT player FROM fct_player_map ORDER BY lower(player)" },
   manches_min: { label: "Manches minimum", number: true, value: 500 },

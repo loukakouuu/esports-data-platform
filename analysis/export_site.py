@@ -235,7 +235,11 @@ def export(
     last = connection.execute(
         "SELECT max(played_at) AT TIME ZONE 'UTC' FROM marts.fct_series"
     ).fetchone()
+    games = connection.execute(
+        "SELECT discipline, count(*) FROM marts.dim_tournament GROUP BY 1 ORDER BY 1"
+    ).fetchall()
     manifest = {
+        "games": dict(games),
         "exported_at": datetime.now(tz=UTC).date().isoformat(),
         "last_match": last[0].date().isoformat() if last and last[0] else None,
         "complete": complete,

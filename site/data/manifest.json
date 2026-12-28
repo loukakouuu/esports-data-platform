@@ -1,4 +1,9 @@
 {
+ "games": {
+  "counterstrike": 19525,
+  "dota2": 5697,
+  "valorant": 8103
+ },
  "exported_at": "2026-12-28",
  "last_match": "2026-11-01",
  "complete": false,

@@ -2,7 +2,9 @@
 
 import { manifest, query } from "./db.js";
 import { format, h, resultTable } from "./dom.js";
+import { laboTabs } from "./labo.js";
 import { identifier, quote } from "./parameters.js";
+import { to } from "./state.js";
 
 const SIZE = 100;
 
@@ -13,7 +15,7 @@ export async function explorer(page, name) {
   const text = table.columns.filter((column) => column.type === "VARCHAR");
 
   const tabs = ["lignes", "colonnes"].map((view) => h("button", {
-    type: "button", "aria-pressed": String(view === state.view),
+    type: "button", class: "chip", "aria-pressed": String(view === state.view),
     onclick: () => { state.view = view; tabs.forEach((tab, index) => tab.setAttribute("aria-pressed", String(["lignes", "colonnes"][index] === view))); paint(); },
   }, view === "lignes" ? "Lignes" : "Colonnes"));
   let timer;
@@ -54,20 +56,17 @@ export async function explorer(page, name) {
       h("thead", {}, h("tr", {}, ["Colonne", "Type", "Description", "Valeurs distinctes", "Minimum", "Maximum", "Vides"].map((title, index) => h("th", { scope: "col", class: index === 3 || index === 6 ? "num" : null }, title)))),
       h("tbody", {}, table.columns.map((column) => {
         const [, distinct, low, high, empty] = known.get(column.name) ?? [];
-        return h("tr", {}, h("td", {}, h("code", {}, column.name)), h("td", { class: "muted" }, column.type), h("td", { class: "wrap" }, column.note ?? ""),
+        return h("tr", {}, h("td", {}, h("code", {}, column.name)), h("td", { class: "muted" }, column.type), h("td", { class: "wrap-text" }, column.note ?? ""),
           h("td", { class: "num" }, `≈ ${format(distinct)}`), h("td", {}, format(low)), h("td", {}, format(high)), h("td", { class: "num" }, `${format(Number(empty))} %`));
       })))));
   }
 
-  page.replaceChildren(h("div", { class: "split" },
-    h("nav", { class: "side", "aria-label": "Tables" }, ["Liquipedia", "GRID"].flatMap((source) => [
-      h("h2", {}, source),
-      ...manifest.tables.filter((known) => known.source === source).map((known) => h("a", { href: `#/explorer/${known.name}`, "aria-current": known === table ? "page" : null }, known.name, h("small", {}, `${format(known.rows)} lignes`))),
-    ])),
+  page.replaceChildren(h("div", { class: "wrap" }, laboTabs("tables"),
+    h("nav", { class: "stack", "aria-label": "Tables", style: "gap:8px" }, ["Liquipedia", "GRID"].map((source) => h("div", { class: "chips" }, h("span", { class: "muted small", style: "width:80px;align-self:center" }, source),
+      manifest.tables.filter((known) => known.source === source).map((known) => h("a", { class: "chip", href: to("labo", "tables", { table: known.name }), "aria-current": known === table ? "page" : null }, known.name))))),
     h("section", { class: "stack" },
-      h("div", { class: "row between" }, h("div", {}, h("h1", {}, table.name), h("p", { class: "muted" }, table.description)),
-        h("a", { class: "button", href: `#/requete?sql=${encodeURIComponent(`SELECT *\nFROM ${table.name}\nLIMIT 100;`)}` }, "Interroger cette table")),
-      h("div", { class: "row between" }, h("div", { class: "tabs" }, tabs), search),
-      h("div", { class: "card" }, body))));
+      h("div", { class: "row between" }, h("div", {}, h("h1", { style: "overflow-wrap:anywhere" }, table.name), h("p", { class: "muted" }, `${table.description} ${format(table.rows)} lignes.`)),
+        h("a", { class: "button", href: to("labo", "sql", { sql: `SELECT *\nFROM ${table.name}\nLIMIT 100;` }) }, "Interroger cette table")),
+      h("div", { class: "row between" }, h("div", { class: "chips" }, tabs), search), body)));
   await paint();
 }

@@ -8,8 +8,16 @@ import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0
 
 let connection;
 export let manifest;
+export let images;
+export let seasons;
 
-async function readManifest() {
+export async function readImages() {
+  const response = await fetch("img/valorant/index.json", { cache: "no-cache" });
+  if (!response.ok) throw new Error("Le catalogue d'images est introuvable.");
+  return response.json();
+}
+
+export async function readManifest() {
   // En local, l'export complet passe devant s'il existe ; en ligne, il n'existe pas.
   const local = ["localhost", "127.0.0.1"].includes(location.hostname);
   for (const folder of local ? ["data-local", "data"] : ["data"]) {
@@ -28,8 +36,9 @@ export async function open() {
   await database.open({ query: { castBigIntToDouble: true, castDecimalToDouble: true } });
   connection = await database.connect();
 
-  const [folder, found] = await readManifest();
+  const [[folder, found], catalogue] = await Promise.all([readManifest(), readImages()]);
   manifest = found;
+  images = catalogue;
   const files = await Promise.all(manifest.tables.map(async (table) => {
     const response = await fetch(`${folder}/${table.file}?v=${manifest.exported_at}-${table.bytes}`);
     if (!response.ok) throw new Error(`Table illisible : ${table.name}`);
@@ -40,6 +49,8 @@ export async function open() {
     await connection.query(`CREATE TABLE "${table.name}" AS SELECT * FROM read_parquet('${table.file}')`);
     await database.dropFile(table.file);
   }
+  seasons = (await query("SELECT season, count(*) AS matches, count(*) FILTER (WHERE circuit = 'open') AS open FROM fct_series WHERE season IS NOT NULL GROUP BY 1 ORDER BY 1 DESC")).rows
+    .map(([season, matches, main]) => ({ season, matches, open: main }));
   await connection.query("SET enable_external_access = false");
   await connection.query("SET lock_configuration = true");
 }

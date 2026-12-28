@@ -1,0 +1,105 @@
+// Les matchs : la liste, puis la feuille de match.
+
+import { format, h, s } from "../dom.js";
+import { quote } from "../parameters.js";
+import { params, shortName, to, where } from "../state.js";
+import { agentIcon, crest, dataTable, day, empty, listPage, longDay, MATCH, matchCard, matches as search, playerLink, records, splash, teamColor } from "../ui.js";
+
+const STEP = 60;
+
+export async function matchList(page) {
+  let shown = STEP;
+  let last = "";
+  await listPage(page, {
+    title: "Matchs", filters: ["recherche", "annee", "circuit", "competition", "equipe", "carte"], placeholder: "Équipe ou compétition",
+    render: async function render() {
+      const key = JSON.stringify(params);
+      if (key !== last) { shown = STEP; last = key; }
+      const conditions = [where(), search(["side_1_team", "side_2_team", "tournament_name"])];
+      if (params.equipe) conditions.push(`${quote(params.equipe)} IN (side_1_team, side_2_team)`);
+      if (params.carte) conditions.push(`series_key IN (SELECT series_key FROM fct_map WHERE map_name = ${quote(params.carte)})`);
+      const rows = await records(`SELECT ${MATCH}, count(*) OVER () AS total FROM fct_series WHERE ${conditions.join(" AND ")} ORDER BY played_at DESC, series_key LIMIT ${shown}`);
+      if (!rows.length) return empty();
+      const days = Map.groupBy ? Map.groupBy(rows, (row) => longDay(row.played_at)) : rows.reduce((map, row) => map.set(longDay(row.played_at), [...(map.get(longDay(row.played_at)) ?? []), row]), new Map());
+      const holder = h("div", {});
+      const total = rows[0].total;
+      holder.append(h("p", { class: "muted small" }, `${format(total)} match${total > 1 ? "s" : ""}`),
+        ...[...days].flatMap(([date, found]) => [h("h3", { class: "day" }, date), h("div", { class: "matches" }, found.map(matchCard))]));
+      if (shown < total) holder.append(h("p", { style: "margin-top:20px" }, h("button", { type: "button", onclick: async () => { shown += STEP; holder.replaceWith(await render()); } }, "Afficher plus de matchs")));
+      return holder;
+    },
+  });
+}
+
+// Comment la manche s'est finie, en un pictogramme.
+const ENDINGS = {
+  "Enemy eliminated": ["Équipe éliminée", "M4 4l8 8M12 4l-8 8"],
+  "Spike detonated": ["Spike explosé", "M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M12 4l-2 2M6 10l-2 2"],
+  "Spike defused": ["Spike désamorcé", "M3 8.5l3.5 3.5L13 4.5"],
+  "Timer expired": ["Temps écoulé", "M8 4.5V8l2.5 2M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2"],
+};
+
+function timeline(rounds, teams) {
+  const cell = (round, side) => {
+    if (round.winning_side !== side) return h("span", { class: "r" });
+    const [label, path] = ENDINGS[round.outcome] ?? ["Manche gagnée", "M3 8.5l3.5 3.5L13 4.5"];
+    const note = [`Manche ${round.round_number}`, teams[side - 1], label, round.first_kill_player ? `premier kill : ${round.first_kill_player}` : null, round.clutch_player ? `clutch : ${round.clutch_player}` : null].filter(Boolean).join(", ");
+    return h("span", { class: `r ${round.winning_role ?? ""}`, title: note, role: "img", "aria-label": note }, s("svg", { viewBox: "0 0 16 16" }, s("path", { d: path })));
+  };
+  return h("div", { class: "stack", style: "gap:8px" }, h("div", { class: "rounds", tabindex: "0", role: "region", "aria-label": "Déroulé des manches" }, h("ol", {}, rounds.map((round) =>
+    h("li", { class: round.round_number === 13 || (round.round_number > 24 && round.round_number % 2) ? "half" : null }, cell(round, 1), cell(round, 2), String(round.round_number))))),
+    h("p", { class: "legend" }, h("span", {}, `En haut ${teams[0]}, en bas ${teams[1]}`), h("span", {}, h("i", { style: "background:var(--loss)" }), "gagnée en attaque"), h("span", {}, h("i", { style: "background:var(--second)" }), "gagnée en défense")));
+}
+
+const SHEET = [
+  { label: "Joueur", cell: (row) => playerLink(row.player, row.nom, null) },
+  { label: "Agents", cell: (row) => h("span", { class: "row", style: "gap:4px;flex-wrap:nowrap" }, String(row.agents).split("|").map((agent) => agentIcon(agent, 28))) },
+  { key: "acs", label: "ACS", num: true }, { key: "k", label: "K", num: true }, { key: "d", label: "D", num: true }, { key: "a", label: "A", num: true },
+  { label: "+/-", num: true, cell: (row) => h("span", { class: row.k >= row.d ? "win" : "loss" }, `${row.k > row.d ? "+" : ""}${row.k - row.d}`) },
+  { key: "kast", label: "KAST", num: true, title: "En pourcentage" }, { key: "adr", label: "ADR", num: true }, { key: "hs", label: "Têtes %", num: true },
+  { key: "fk", label: "PK", num: true, title: "Premiers kills" }, { key: "fd", label: "PM", num: true, title: "Premières morts" },
+];
+
+export async function matchPage(page, id) {
+  const [match] = await records(`SELECT ${MATCH} FROM fct_series WHERE series_key = ${quote(id)}`);
+  if (!match) return page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "Match introuvable"), h("a", { href: to("matchs") }, "Voir tous les matchs")));
+  const [maps, veto, rounds, sheets] = await Promise.all([
+    records(`SELECT * FROM fct_map WHERE series_key = ${quote(id)} ORDER BY map_number`),
+    records(`SELECT action, map_name, team FROM fct_veto WHERE series_key = ${quote(id)} ORDER BY veto_order`),
+    records(`SELECT * FROM fct_round WHERE series_key = ${quote(id)} ORDER BY map_number, round_number`),
+    records(`SELECT coalesce(map_key, 'tout') AS carte, side, player, any_value(player_name) AS nom, string_agg(DISTINCT agent, '|') AS agents,
+      round(sum(acs * rounds_played) / sum(rounds_played)) AS acs, sum(kills) AS k, sum(deaths) AS d, sum(assists) AS a, round(sum(kast_pct * rounds_played) / sum(rounds_played)) AS kast,
+      round(sum(adr * rounds_played) / sum(rounds_played)) AS adr, round(sum(headshot_pct * rounds_played) / sum(rounds_played)) AS hs, sum(first_kills) AS fk, sum(first_deaths) AS fd
+      FROM fct_player_map WHERE series_key = ${quote(id)} GROUP BY GROUPING SETS ((map_key, side, player), (side, player)) ORDER BY acs DESC`),
+  ]);
+  const teams = [match.side_1_team, match.side_2_team];
+  const sheet = (key) => h("div", { class: "duo" }, [1, 2].map((side) => h("div", { class: "stack", style: "gap:10px" },
+    h("a", { class: "who", href: to("equipe", teams[side - 1]) }, crest(teams[side - 1], 30), h("span", {}, teams[side - 1])),
+    dataTable(sheets.filter((row) => row.carte === key && row.side === side), SHEET))));
+
+  const detail = h("div", { class: "stack" });
+  const tabs = h("div", { class: "chips", role: "group", "aria-label": "Cartes du match" }, [h("button", { type: "button", class: "chip", onclick: () => choose(-1) }, "Tout le match"),
+    ...maps.map((map, index) => h("button", { type: "button", class: "chip", onclick: () => choose(index) }, `${map.map_name} ${map.side_1_rounds}-${map.side_2_rounds}`))]);
+  function choose(index) {
+    [...tabs.children].forEach((tab, position) => tab.setAttribute("aria-pressed", String(position === index + 1)));
+    if (index < 0) return detail.replaceChildren(sheet("tout"));
+    const map = maps[index];
+    const halves = (side) => h("div", {}, h("strong", {}, teams[side - 1]), h("div", { class: "small muted" }, `Attaque ${format(map[`side_${side}_atk_rounds`])}, défense ${format(map[`side_${side}_def_rounds`])}`));
+    detail.replaceChildren(
+      h("div", { class: "mapbanner" }, splash(map.map_name), halves(1), h("div", { style: "text-align:center" }, h("div", { class: "s" }, `${map.side_1_rounds} : ${map.side_2_rounds}`),
+        h("div", { class: "small" }, map.map_name, map.picked_by ? `, choix de ${map.picked_by}` : map.is_decider ? ", carte décisive" : "", map.duration_seconds ? `, ${Math.round(map.duration_seconds / 60)} min` : "")), halves(2)),
+      timeline(rounds.filter((round) => round.map_key === map.map_key), teams), sheet(map.map_key));
+  }
+  choose(-1);
+
+  const score = (side) => h(match.winning_side === side ? "b" : "span", {}, String(match[`side_${side}_maps`]));
+  const team = (name) => h("a", { class: "t", href: to("equipe", name) }, crest(name, 84), h("span", {}, name));
+  const ACTIONS = { ban: "Interdite", pick: "Choisie", decider: "Décisive" };
+  page.replaceChildren(
+    h("section", { class: "hero", style: `--tint:${teamColor(match.winning_side === 2 ? teams[1] : teams[0])}` }, splash(maps[0]?.map_name, { loading: "eager" }),
+      h("div", { class: "inner one" }, h("h1", { class: "sr" }, `${teams[0]} contre ${teams[1]}`), h("div", { class: "versus" }, team(teams[0]), h("div", { class: "score" }, score(1), " : ", score(2)), team(teams[1])),
+        h("p", { style: "text-align:center" }, h("a", { href: to("matchs", null, { competition: match.tournament_name, annee: "toutes", circuit: "tous" }) }, shortName(match.tournament_name)), `, ${day(match.played_at)}`))),
+    h("div", { class: "wrap" },
+      veto.length ? h("section", {}, h("h2", { style: "margin-bottom:12px" }, "Veto"), h("ol", { class: "veto" }, veto.map((step) => h("li", { class: step.action }, splash(step.map_name), step.map_name, h("small", {}, `${ACTIONS[step.action] ?? step.action}${step.team ? ` par ${step.team}` : ""}`))))) : null,
+      h("section", { class: "stack" }, h("h2", {}, "Feuille de match"), tabs, detail)));
+}

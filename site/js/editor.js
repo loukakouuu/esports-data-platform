@@ -3,8 +3,10 @@
 import { draw, TYPES } from "./charts.js";
 import { manifest, query } from "./db.js";
 import { ask, download, format, h, toCsv } from "./dom.js";
+import { laboTabs } from "./labo.js";
 import { bind, PARAMETERS, parametersIn } from "./parameters.js";
 import { EXAMPLES } from "./presets.js";
+import { to } from "./state.js";
 import * as store from "./store.js";
 
 let draft = { ...EXAMPLES[0], unite: "" };
@@ -87,12 +89,12 @@ export async function editor(page, parameters) {
         const current = store.get(editing.board.id);
         current.widgets[editing.position] = { ...current.widgets[editing.position], ...draft, serie: draft.serie };
         store.put(current);
-        location.hash = `#/dashboards/${current.id}`;
+        location.hash = to("labo", current.id);
       } }, "Enregistrer le graphique")
       : h("button", { type: "button", class: "primary", disabled: !result, onclick: add }, "Ajouter à un dashboard");
     act.replaceChildren(...[keep,
       h("button", { type: "button", disabled: !result, onclick: () => download("resultat.csv", toCsv(result), "text/csv") }, "Télécharger en CSV"),
-      editing ? h("a", { class: "button", href: `#/dashboards/${editing.board.id}` }, "Annuler") : null].filter(Boolean));
+      editing ? h("a", { class: "button", href: to("labo", editing.board.id) }, "Annuler") : null].filter(Boolean));
   }
 
   async function add() {
@@ -105,19 +107,17 @@ export async function editor(page, parameters) {
     const target = store.get(answer.cible) ?? store.create("Mon dashboard");
     target.widgets.push({ ...draft, titre: answer.titre, largeur: draft.type === "stat" ? 3 : 6 });
     store.put(target);
-    location.hash = `#/dashboards/${target.id}`;
+    location.hash = to("labo", target.id);
   }
 
-  page.replaceChildren(h("div", { class: "split" },
-    h("aside", { class: "side" },
-      h("h2", {}, "Exemples"), EXAMPLES.map((example) => h("button", { type: "button", onclick: () => show(example) }, example.titre)),
-      h("h2", {}, "Tables"), manifest.tables.map((table) => h("details", {}, h("summary", { title: table.description }, table.name),
-        table.columns.map((column) => h("button", { type: "button", title: column.note ?? column.type, onclick: () => insert(column.name) }, column.name)))),
-      h("h2", {}, "Filtres de dashboard"),
-      h("p", { class: "small muted" }, "Écrits dans une requête, ils deviennent des filtres du dashboard :"),
-      Object.entries(PARAMETERS).map(([name, parameter]) => h("button", { type: "button", title: parameter.label, onclick: () => insert(`$${name}`) }, `$${name}`))),
-    h("section", { class: "stack" }, h("h1", {}, editing ? `Modifier « ${draft.titre} »` : "Requêter en SQL"), area,
+  page.replaceChildren(h("div", { class: "wrap" }, laboTabs("sql"),
+    h("section", { class: "stack" }, h("h1", {}, editing ? `Modifier « ${draft.titre} »` : "Requêter en SQL"),
+      h("div", { class: "chips" }, h("span", { class: "muted small", style: "align-self:center" }, "Exemples"), EXAMPLES.map((example) => h("button", { type: "button", class: "chip", onclick: () => show(example) }, example.titre))),
+      area,
       h("div", { class: "row between" }, h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: run }, "Exécuter"), status), act),
+      h("details", { class: "card" }, h("summary", { style: "cursor:pointer;font-weight:500" }, "Tables, colonnes et filtres : un clic les insère dans la requête"),
+        h("div", { class: "schema", style: "margin-top:12px" }, h("details", { open: true }, h("summary", {}, "Filtres de dashboard"), Object.entries(PARAMETERS).map(([name, parameter]) => h("button", { type: "button", title: parameter.label, onclick: () => insert(`$${name}`) }, `$${name}`))),
+          manifest.tables.map((table) => h("details", {}, h("summary", { title: table.description }, table.name), table.columns.map((column) => h("button", { type: "button", title: column.note ?? column.type, onclick: () => insert(column.name) }, column.name)))))),
       h("div", { class: "card stack" }, controls, output))));
   actions();
   await run();

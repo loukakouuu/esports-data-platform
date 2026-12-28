@@ -1,45 +1,108 @@
 import { hideTip } from "./charts.js";
-import { manifest, open } from "./db.js";
 import { dashboards } from "./dashboards.js";
+import { images, manifest, open, readManifest, seasons } from "./db.js";
 import { h } from "./dom.js";
 import { editor } from "./editor.js";
 import { explorer } from "./explorer.js";
+import { GAMES, PAGES } from "./games.js";
+import { home, picker } from "./pages/home.js";
+import { matchList, matchPage } from "./pages/matches.js";
+import { agentList, mapList, weaponList } from "./pages/meta.js";
+import { playerList, playerPage } from "./pages/players.js";
+import { teamList, teamPage } from "./pages/teams.js";
+import { openSearch } from "./search.js";
+import { params, parse, setContext, setParams, to } from "./state.js";
 
 const page = document.getElementById("page");
-const TITLES = { dashboards: "Dashboards", explorer: "Explorer", requete: "Requêter" };
+const top = document.getElementById("top");
+const foot = document.getElementById("foot");
+// L'onglet du menu à allumer pour une fiche.
+const PARENTS = { match: "matchs", joueur: "joueurs", equipe: "equipes", partage: "labo" };
 
-const root = document.documentElement;
-try { const kept = localStorage.getItem("theme"); if (kept) root.dataset.theme = kept; } catch { /* stockage refusé : le thème du système suffit */ }
-document.getElementById("theme").addEventListener("click", () => {
-  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  root.dataset.theme = dark ? "light" : "dark";
-  try { localStorage.setItem("theme", root.dataset.theme); } catch { /* idem */ }
-});
+const VIEWS = {
+  "": () => home(page), matchs: () => matchList(page), match: (id) => matchPage(page, id),
+  joueurs: () => playerList(page), joueur: (id) => playerPage(page, id), equipes: () => teamList(page), equipe: (id) => teamPage(page, id),
+  agents: () => agentList(page), cartes: () => mapList(page), armes: () => weaponList(page),
+  labo: (id) => id === "tables" ? explorer(page, params.table) : id === "sql" ? editor(page, new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined))) : dashboards(page, id),
+  partage: (id) => dashboards(page, null, id),
+};
+
+function header(current) {
+  const game = GAMES.valorant;
+  document.documentElement.style.setProperty("--accent", current === null ? "#ff4655" : game.accent);
+  top.replaceChildren(h("a", { class: "brand", href: "#/" }, "Esports Data"),
+    ...(current === null ? [] : [
+      h("a", { class: "gamechip", href: "#/", title: "Changer de jeu" }, h("i"), game.nom),
+      h("nav", { "aria-label": "Pages" }, PAGES.map(([name, label]) => h("a", { href: to(name), "aria-current": name === current ? "page" : null }, label))),
+      h("button", { type: "button", class: "finder", onclick: () => openSearch() }, "Rechercher", h("kbd", {}, "Ctrl K")),
+    ]));
+  top.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+}
+
+function footer(found) {
+  foot.replaceChildren(
+    h("p", {}, `Dernier match : ${found.last_match}. Tables exportées le ${found.exported_at}.${found.complete ? " Version locale complète, à ne pas publier." : ""}`),
+    h("p", {}, "Données : ", h("a", { href: "https://liquipedia.net/valorant" }, "Liquipedia"), ", ", h("a", { href: "https://creativecommons.org/licenses/by-sa/3.0/" }, "CC-BY-SA 3.0"), ", et Riot Games Open Access, servi par ", h("a", { href: "https://grid.gg/riot-open-access/" }, "GRID"), ". ", h("a", { href: "https://github.com/loukakouuu/esports-data-platform" }, "Code source"), ". ", h("a", { href: "#/credits" }, "Crédits des images"), "."),
+    h("p", {}, "Esports Data was created under Riot Games' “Legal Jibber Jabber” policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project."));
+}
+
+function credits() {
+  const files = new Map(Object.entries(images.teams).map(([team, logo]) => [logo.source, { team, ...logo }]));
+  page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "Crédits des images"),
+    h("p", { class: "muted", style: "max-width:75ch" }, "Agents, cartes et armes : Riot Games. Logos : Wikimedia Commons, sous les licences ci-dessous ; ils restent les marques de leurs équipes et ne servent qu'à les désigner. Certains sont recadrés et réduits. Une équipe sans logo libre porte un blason à ses initiales, dessiné par le site."),
+    h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Équipe", "Auteur", "Licence", "Fichier"].map((title) => h("th", { scope: "col" }, title)))),
+      h("tbody", {}, [...files.values()].map((file) => h("tr", {}, h("td", {}, file.team), h("td", {}, file.author), h("td", {}, file.licence), h("td", {}, h("a", { href: file.source }, "Wikimedia Commons")))))))));
+}
+
+// Les adresses de la première version du site mènent toujours quelque part.
+const MOVED = { dashboards: "labo", explorer: "labo/tables", requete: "labo/sql", partage: "partage" };
+
+const ready = open().then(() => setContext({ seasons, images }));
+ready.catch(() => {});
+let turn = 0;
 
 async function route() {
   hideTip();
-  const [path, search] = location.hash.slice(2).split("?");
-  const [name, detail] = path.split("/");
-  const current = name === "partage" || !(name in TITLES) ? "dashboards" : name;
-  document.title = `${TITLES[current]} — Esports Data Valorant`;
-  for (const link of document.querySelectorAll("nav [data-page]")) {
-    if (link.dataset.page === current) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+  document.querySelector("dialog[open]")?.close();
+  const { parts, query } = parse(location.hash);
+  if (Object.hasOwn(MOVED, parts[0])) {
+    const rest = parts[0] === "explorer" ? `?table=${encodeURIComponent(parts[1] ?? "")}` : `${parts[1] ? `/${parts[1]}` : ""}${location.hash.includes("?") ? `?${location.hash.split("?")[1]}` : ""}`;
+    location.replace(`#/valorant/${MOVED[parts[0]]}${rest}`);
+    return;
   }
+  const mine = ++turn;
+  setParams(query);
+  if (!parts[0]) {
+    header(null);
+    document.title = "Esports Data : choisis ton jeu";
+    picker(page);
+    const [, found] = await readManifest();
+    if (mine !== turn) return;
+    footer(found);
+    picker(page, found.games);
+    return;
+  }
+  const name = parts[1] ?? "";
+  const current = PARENTS[name] ?? name;
+  header(current);
+  document.title = `${parts[2] && !name.startsWith("match") && !["labo", "partage"].includes(name) ? parts[2] : (PAGES.find(([id]) => id === current)?.[1] ?? "Valorant")} — Esports Data Valorant`;
   try {
-    if (current === "explorer") await explorer(page, detail);
-    else if (current === "requete") await editor(page, new URLSearchParams(search));
-    else await dashboards(page, name === "partage" ? null : detail, name === "partage" ? detail : null);
+    if (!manifest?.tables || !seasons) page.replaceChildren(h("div", { class: "wrap" }, h("p", { class: "state" }, "Chargement de la base dans le navigateur…")));
+    await ready;
+    if (mine !== turn) return;
+    footer(manifest);
+    if (parts[0] === "credits") return credits();
+    if (parts[0] !== "valorant" || !Object.hasOwn(VIEWS, name)) { page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "Page introuvable"), h("a", { href: "#/valorant" }, "Aller à l'accueil Valorant"))); return; }
+    await VIEWS[name](parts[2]);
   } catch (error) {
-    page.replaceChildren(h("p", { class: "error" }, error.message));
+    page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "La page n'a pas pu s'afficher"), h("p", { class: "error" }, error.message), h("p", { class: "muted" }, "Vérifie la connexion, puis recharge la page. Le moteur se télécharge au premier passage, depuis jsDelivr.")));
   }
 }
 
-try {
-  await open();
-  document.getElementById("freshness").textContent = `Dernier match : ${manifest.last_match}. Tables exportées le ${manifest.exported_at}.${manifest.complete ? " Version locale complète, à ne pas publier." : ""}`;
-  addEventListener("hashchange", () => { route().then(() => { scrollTo(0, 0); page.focus({ preventScroll: true }); }); });
-  await route();
-} catch (error) {
-  page.replaceChildren(h("h1", {}, "La base n'a pas pu s'ouvrir"), h("p", { class: "error" }, error.message),
-    h("p", { class: "muted" }, "Vérifie la connexion, puis recharge la page. Le moteur se télécharge une fois, depuis jsDelivr."));
-}
+addEventListener("hashchange", () => { route().then(() => { scrollTo(0, 0); page.focus({ preventScroll: true }); }); });
+// Un filtre changé suit le lecteur dans le menu.
+addEventListener("filtres", () => { const { parts } = parse(location.hash); header(PARENTS[parts[1]] ?? parts[1] ?? ""); });
+addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && location.hash.length > 2) { event.preventDefault(); ready.then(() => openSearch()); }
+});
+await route();
