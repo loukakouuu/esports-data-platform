@@ -224,186 +224,432 @@
  },
  "teams": {
   "100 Thieves": {
-   "author": "100 Thieves",
-   "dark": true,
-   "licence": "Public domain",
+   "color": "#e61919",
+   "dark": false,
    "logo": "teams/100-thieves.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:100_Thieves_logo.svg"
+   "source": "GRID"
+  },
+  "2GAME Esports": {
+   "color": "#5019e6",
+   "dark": false,
+   "logo": "teams/2game-esports.webp",
+   "source": "GRID"
+  },
+  "A TEAM": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/a-team.webp",
+   "source": "GRID"
+  },
+  "All Gamers": {
+   "color": "#d21726",
+   "dark": true,
+   "logo": "teams/all-gamers.webp",
+   "source": "GRID"
+  },
+  "BBL Esports": {
+   "color": "#ba8d15",
+   "dark": false,
+   "logo": "teams/bbl-esports.webp",
+   "source": "GRID"
+  },
+  "BESTIA": {
+   "color": "#a11215",
+   "dark": true,
+   "logo": "teams/bestia.webp",
+   "source": "GRID"
+  },
+  "Bilibili Gaming": {
+   "color": "#19bfe6",
+   "dark": false,
+   "logo": "teams/bilibili-gaming.webp",
+   "source": "GRID"
   },
   "Cloud9": {
-   "author": "Cloud9",
+   "color": "#1ca8e3",
    "dark": false,
-   "licence": "Public domain",
    "logo": "teams/cloud9.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Cloud9_logo_c._2023.svg"
+   "source": "GRID"
   },
   "DRX": {
-   "author": "DRX",
-   "dark": true,
-   "licence": "Public domain",
+   "color": null,
+   "dark": false,
    "logo": "teams/drx.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:DRX_logo_2023.png"
+   "source": "GRID"
+  },
+  "DetonatioN FocusMe": {
+   "color": "#194ae6",
+   "dark": true,
+   "logo": "teams/detonation-focusme.webp",
+   "source": "GRID"
+  },
+  "Dragon Ranger Gaming": {
+   "color": "#194ce6",
+   "dark": false,
+   "logo": "teams/dragon-ranger-gaming.webp",
+   "source": "GRID"
   },
   "EDward Gaming": {
-   "author": "Edward Gaming",
+   "color": null,
    "dark": true,
-   "licence": "Public domain",
    "logo": "teams/edward-gaming.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Edward_Gaming_logo.png"
+   "source": "GRID"
   },
   "ENVY": {
-   "author": "Team Envy",
-   "dark": true,
-   "licence": "Public domain",
+   "color": null,
+   "dark": false,
    "logo": "teams/envy.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Team_Envy_logo.svg"
+   "source": "GRID"
+  },
+  "Eintracht Frankfurt": {
+   "color": "#e61925",
+   "dark": false,
+   "logo": "teams/eintracht-frankfurt.webp",
+   "source": "GRID"
+  },
+  "Enterprise Esports": {
+   "color": "#e51919",
+   "dark": true,
+   "logo": "teams/enterprise-esports.webp",
+   "source": "GRID"
+  },
+  "Eternal Fire": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/eternal-fire.webp",
+   "source": "GRID"
   },
   "Evil Geniuses": {
-   "author": "Evil Geniuses",
-   "dark": true,
-   "licence": "Public domain",
+   "color": null,
+   "dark": false,
    "logo": "teams/evil-geniuses.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Evil_Geniuses_Logo.svg"
+   "source": "GRID"
+  },
+  "FENNEL Female": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/fennel-female.webp",
+   "source": "GRID"
+  },
+  "FULL SENSE": {
+   "color": "#e64e19",
+   "dark": false,
+   "logo": "teams/full-sense.webp",
+   "source": "GRID"
+  },
+  "FURIA": {
+   "color": null,
+   "dark": true,
+   "logo": "teams/furia.webp",
+   "source": "GRID"
+  },
+  "FUT Esports": {
+   "color": null,
+   "dark": true,
+   "logo": "teams/fut-esports.webp",
+   "source": "GRID"
+  },
+  "Fire Flux Esports": {
+   "color": "#19c7e6",
+   "dark": false,
+   "logo": "teams/fire-flux-esports.webp",
+   "source": "GRID"
   },
   "Fluxo W7M": {
-   "author": "Equipe de design/branding do Fluxo W7M.",
-   "dark": true,
-   "licence": "CC BY 3.0",
+   "color": "#e6192a",
+   "dark": false,
    "logo": "teams/fluxo-w7m.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Escudofluxow7m.png"
+   "source": "GRID"
+  },
+  "Fnatic": {
+   "color": "#e66119",
+   "dark": false,
+   "logo": "teams/fnatic.webp",
+   "source": "GRID"
+  },
+  "FunPlus Phoenix": {
+   "color": "#e22519",
+   "dark": true,
+   "logo": "teams/funplus-phoenix.webp",
+   "source": "GRID"
+  },
+  "G2 Esports": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/g2-esports.webp",
+   "source": "GRID"
+  },
+  "G2 Gozen": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/g2-gozen.webp",
+   "source": "GRID"
+  },
+  "GIANTX": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/giantx.webp",
+   "source": "GRID"
+  },
+  "GIANTX GC": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/giantx-gc.webp",
+   "source": "GRID"
   },
   "Gen.G Esports": {
-   "author": "Gen.G",
-   "dark": true,
-   "licence": "Public domain",
+   "color": "#aa8b31",
+   "dark": false,
    "logo": "teams/gen-g-esports.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Gen.G_Logo.svg"
+   "source": "GRID"
   },
   "Gen.G GC": {
-   "author": "Gen.G",
-   "dark": true,
-   "licence": "Public domain",
-   "logo": "teams/gen-g-esports.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Gen.G_Logo.svg"
+   "color": "#aa8b31",
+   "dark": false,
+   "logo": "teams/gen-g-gc.webp",
+   "source": "GRID"
   },
   "Gentle Mates": {
-   "author": "Squeezie",
+   "color": null,
    "dark": false,
-   "licence": "CC BY-SA 4.0",
    "logo": "teams/gentle-mates.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Gentle_Mates.jpg"
+   "source": "GRID"
   },
   "Gentle Mates GC": {
-   "author": "Squeezie",
+   "color": null,
    "dark": false,
-   "licence": "CC BY-SA 4.0",
-   "logo": "teams/gentle-mates.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Gentle_Mates.jpg"
+   "logo": "teams/gentle-mates-gc.webp",
+   "source": "GRID"
   },
   "Global Esports": {
-   "author": "Global Esports",
+   "color": "#3064b7",
    "dark": false,
-   "licence": "Public domain",
    "logo": "teams/global-esports.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Global_Esports.png"
+   "source": "GRID"
   },
   "JD Gaming": {
-   "author": "JDGaming",
+   "color": "#c41632",
    "dark": true,
-   "licence": "Public domain",
    "logo": "teams/jd-gaming.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Logo_JD_Gaming.png"
+   "source": "GRID"
   },
   "Joblife": {
    "author": "JLTOMY",
+   "color": null,
    "dark": true,
    "licence": "Public domain",
    "logo": "teams/joblife.webp",
    "source": "https://commons.wikimedia.org/wiki/File:Joblifelogo_profile_(1).png"
   },
+  "KRÜ Blaze": {
+   "color": "#e61983",
+   "dark": false,
+   "logo": "teams/kr-blaze.webp",
+   "source": "GRID"
+  },
+  "KRÜ Esports": {
+   "color": "#e61983",
+   "dark": false,
+   "logo": "teams/kr-esports.webp",
+   "source": "GRID"
+  },
   "Karmine Corp": {
-   "author": "Karmine Corp",
-   "dark": true,
-   "licence": "Public domain",
+   "color": null,
+   "dark": false,
    "logo": "teams/karmine-corp.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Karmine_Corp_logo.svg"
+   "source": "GRID"
+  },
+  "Keep Best Gaming": {
+   "color": "#562d85",
+   "dark": false,
+   "logo": "teams/keep-best-gaming.webp",
+   "source": "GRID"
   },
   "LOUD": {
-   "author": "LOUD",
+   "color": "#29e619",
    "dark": false,
-   "licence": "Public domain",
    "logo": "teams/loud.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:LOUD_logo.svg"
+   "source": "GRID"
+  },
+  "Leviatán": {
+   "color": "#2d8cd2",
+   "dark": false,
+   "logo": "teams/leviat-n.webp",
+   "source": "GRID"
+  },
+  "M80": {
+   "color": "#aace17",
+   "dark": false,
+   "logo": "teams/m80.webp",
+   "source": "GRID"
   },
   "MIBR": {
-   "author": "MIBR (also know as Made in Brazil)",
-   "dark": true,
-   "licence": "Public domain",
+   "color": null,
+   "dark": false,
    "logo": "teams/mibr.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Made_In_Brazil_logo.png"
+   "source": "GRID"
   },
   "MIBR GC": {
-   "author": "MIBR (also know as Made in Brazil)",
-   "dark": true,
-   "licence": "Public domain",
-   "logo": "teams/mibr.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Made_In_Brazil_logo.png"
+   "color": null,
+   "dark": false,
+   "logo": "teams/mibr-gc.webp",
+   "source": "GRID"
   },
   "NRG": {
-   "author": "NRG Esports",
+   "color": null,
    "dark": true,
-   "licence": "Public domain",
    "logo": "teams/nrg.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:NRG_2024_logo.png"
+   "source": "GRID"
   },
   "Natus Vincere": {
-   "author": "Natus Vincere",
+   "color": "#cdc217",
    "dark": false,
-   "licence": "Public domain",
    "logo": "teams/natus-vincere.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:NAVI-Logo.svg"
+   "source": "GRID"
+  },
+  "Nongshim RedForce": {
+   "color": "#de1a21",
+   "dark": true,
+   "logo": "teams/nongshim-redforce.webp",
+   "source": "GRID"
+  },
+  "Nova Esports": {
+   "color": "#834294",
+   "dark": false,
+   "logo": "teams/nova-esports.webp",
+   "source": "GRID"
+  },
+  "Nova Esports GC": {
+   "color": "#9f47b8",
+   "dark": false,
+   "logo": "teams/nova-esports-gc.webp",
+   "source": "GRID"
+  },
+  "ONSIDE GAMING": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/onside-gaming.webp",
+   "source": "GRID"
+  },
+  "PCIFIC Esports": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/pcific-esports.webp",
+   "source": "GRID"
   },
   "Paper Rex": {
-   "author": "Paper Rex",
+   "color": null,
    "dark": true,
-   "licence": "Public domain",
    "logo": "teams/paper-rex.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Paper_Rex_logo.svg"
+   "source": "GRID"
   },
   "Rex Regum Qeon": {
-   "author": "Rex Regum Qeon (RRQ)",
+   "color": "#e69719",
    "dark": false,
-   "licence": "Public domain",
    "logo": "teams/rex-regum-qeon.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:RRQ_(Rex_Regum_Qeon)_Logo_(SVG)_-_Vector69Com.svg"
+   "source": "GRID"
+  },
+  "SK Nebula": {
+   "color": null,
+   "dark": true,
+   "logo": "teams/sk-nebula.webp",
+   "source": "GRID"
   },
   "Sentinels": {
-   "author": "Sentinels",
+   "color": "#ba1541",
    "dark": true,
-   "licence": "Public domain",
    "logo": "teams/sentinels.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Sentinels_logo.svg"
+   "source": "GRID"
+  },
+  "Sharper Esports": {
+   "color": "#1238a1",
+   "dark": false,
+   "logo": "teams/sharper-esports.webp",
+   "source": "GRID"
   },
   "Shopify Rebellion Gold": {
-   "author": "Shopify Rebellion",
+   "color": null,
    "dark": true,
-   "licence": "Public domain",
    "logo": "teams/shopify-rebellion-gold.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:Shopify_Rebellion_logo.png"
+   "source": "GRID"
   },
   "T1": {
-   "author": "T1",
-   "dark": true,
-   "licence": "Public domain",
+   "color": "#e41b2d",
+   "dark": false,
    "logo": "teams/t1.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:T1_esports_logo.svg"
+   "source": "GRID"
+  },
+  "TYLOO": {
+   "color": "#932620",
+   "dark": false,
+   "logo": "teams/tyloo.webp",
+   "source": "GRID"
+  },
+  "Team Heretics": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/team-heretics.webp",
+   "source": "GRID"
+  },
+  "Team Liquid": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/team-liquid.webp",
+   "source": "GRID"
+  },
+  "Team Liquid Brazil": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/team-liquid-brazil.webp",
+   "source": "GRID"
+  },
+  "Team Secret": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/team-secret.webp",
+   "source": "GRID"
+  },
+  "Team Vitality": {
+   "color": "#e5e619",
+   "dark": false,
+   "logo": "teams/team-vitality.webp",
+   "source": "GRID"
+  },
+  "Titan Esports Club": {
+   "color": "#ca161f",
+   "dark": true,
+   "logo": "teams/titan-esports-club.webp",
+   "source": "GRID"
+  },
+  "Trace Esports": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/trace-esports.webp",
+   "source": "GRID"
+  },
+  "VARREL": {
+   "color": null,
+   "dark": false,
+   "logo": "teams/varrel.webp",
+   "source": "GRID"
+  },
+  "Wolves Esports": {
+   "color": "#e6b419",
+   "dark": false,
+   "logo": "teams/wolves-esports.webp",
+   "source": "GRID"
+  },
+  "XLG Esports": {
+   "color": "#175a9b",
+   "dark": false,
+   "logo": "teams/xlg-esports.webp",
+   "source": "GRID"
   },
   "ZETA DIVISION": {
-   "author": "GANYMEDE Inc.",
+   "color": null,
    "dark": true,
-   "licence": "Public domain",
    "logo": "teams/zeta-division.webp",
-   "source": "https://commons.wikimedia.org/wiki/File:ZETADIVISION_black_type_logo.png"
+   "source": "GRID"
   }
  },
  "weapons": {

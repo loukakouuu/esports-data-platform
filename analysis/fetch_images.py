@@ -9,12 +9,18 @@ Deux provenances, et deux régimes :
 
 - les visuels du jeu appartiennent à Riot Games, qui les tolère dans un projet de
   fan non commercial portant sa mention, sans son logo ;
-- les logos viennent de Wikimedia Commons, et seulement sous licence libre. Une
-  équipe absente de Commons reçoit un blason à ses initiales, dessiné par le site.
+- les logos viennent de GRID, où les équipes tiennent le leur à jour ; Wikimedia
+  Commons, sous licence libre, comble un manque. Ils restent la marque de leur
+  équipe et ne servent qu'à la désigner. Sans logo connu, le site dessine un
+  blason à ses initiales.
+
+Demande `GRID_API_KEY` dans `.env`.
 """
 
 from __future__ import annotations
 
+import colorsys
+import csv
 import json
 import re
 import time
@@ -25,7 +31,8 @@ from typing import Any
 import httpx
 from PIL import Image, ImageStat
 
-from ingestion.core.config import PROJECT_ROOT
+from ingestion.core.config import PROJECT_ROOT, Settings
+from ingestion.sources.grid import CENTRAL_DATA, SERIES_INTERVAL, GridClient
 
 IMAGES = PROJECT_ROOT / "site" / "img" / "valorant"
 GAME = "https://valorant-api.com/v1"
@@ -63,32 +70,13 @@ MAPS = [
     "Sunset",
 ]
 
-LOGOS = {
-    "100 Thieves logo.svg": ["100 Thieves"],
-    "Cloud9 logo c. 2023.svg": ["Cloud9"],
-    "DRX logo 2023.png": ["DRX"],
-    "Edward Gaming logo.png": ["EDward Gaming"],
-    "Escudofluxow7m.png": ["Fluxo W7M"],
-    "Evil Geniuses Logo.svg": ["Evil Geniuses"],
-    "Gen.G Logo.svg": ["Gen.G Esports", "Gen.G GC"],
-    "Gentle Mates.jpg": ["Gentle Mates", "Gentle Mates GC"],
-    "Global Esports.png": ["Global Esports"],
-    "Joblifelogo profile (1).png": ["Joblife"],
-    "Karmine Corp logo.svg": ["Karmine Corp"],
-    "LOUD logo.svg": ["LOUD"],
-    "Logo JD Gaming.png": ["JD Gaming"],
-    "Made In Brazil logo.png": ["MIBR", "MIBR GC"],
-    "NAVI-Logo.svg": ["Natus Vincere"],
-    "NRG 2024 logo.png": ["NRG"],
-    "Paper Rex logo.svg": ["Paper Rex"],
-    "RRQ (Rex Regum Qeon) Logo (SVG) - Vector69Com.svg": ["Rex Regum Qeon"],
-    "Sentinels logo.svg": ["Sentinels"],
-    "Shopify Rebellion logo.png": ["Shopify Rebellion Gold"],
-    "T1 esports logo.svg": ["T1"],
-    "Team Envy logo.svg": ["ENVY"],
-    "ZETADIVISION black type logo.png": ["ZETA DIVISION"],
-}
-"""Fichier Commons vers équipes : relu à la main, un nom d'équipe étant ambigu."""
+COMMONS_LOGOS = {"Joblifelogo profile (1).png": ["Joblife"]}
+"""Fichier Commons vers équipes, pour celles dont GRID n'a pas le logo."""
+
+NO_LOGO = {"Joblife", "ULF Esports"}
+"""Équipes pour qui GRID rend une image générique."""
+
+TEAMS = PROJECT_ROOT / "transform" / "seeds" / "valorant_team.csv"
 
 
 def slug(name: str) -> str:
@@ -135,6 +123,27 @@ def _is_dark(image: Image.Image) -> bool:
     return ImageStat.Stat(gray, mask=image.getchannel("A")).mean[0] < 90
 
 
+def _color(image: Image.Image) -> str | None:
+    """La teinte vive la plus présente du logo, ou rien s'il est noir et blanc."""
+    small = image.copy()
+    small.thumbnail((48, 48))
+    weights: dict[int, list[tuple[float, float, float]]] = {}
+    pixels = small.tobytes()
+    for index in range(0, len(pixels), 4):
+        red, green, blue, alpha = pixels[index : index + 4]
+        hue, lightness, saturation = colorsys.rgb_to_hls(red / 255, green / 255, blue / 255)
+        if alpha > 200 and saturation > 0.35 and 0.15 < lightness < 0.85:
+            weights.setdefault(int(hue * 18), []).append((hue, lightness, saturation))
+    total = len(pixels) // 4
+    best = max(weights.values(), key=len, default=[])
+    if len(best) < 0.04 * total:
+        return None
+    hue, lightness, saturation = (sum(part) / len(best) for part in zip(*best, strict=True))
+    # Ni trop clair ni trop sombre : la couleur sert de fond à du texte blanc.
+    rgb = colorsys.hls_to_rgb(hue, min(max(lightness, 0.35), 0.5), min(saturation, 0.8))
+    return "#" + "".join(f"{round(255 * channel):02x}" for channel in rgb)
+
+
 def _plain(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html)).strip()[:80]
 
@@ -177,7 +186,7 @@ def game_images(fetcher: Fetcher) -> dict[str, Any]:
         }
 
 
-def team_logos(fetcher: Fetcher) -> dict[str, Any]:
+def commons_logos(fetcher: Fetcher) -> dict[str, Any]:
     pages = fetcher.get(
         COMMONS,
         action="query",
@@ -185,7 +194,7 @@ def team_logos(fetcher: Fetcher) -> dict[str, Any]:
         prop="imageinfo",
         iiprop="url|extmetadata",
         iiurlwidth=250,
-        titles="|".join(f"File:{name}" for name in LOGOS),
+        titles="|".join(f"File:{name}" for name in COMMONS_LOGOS),
     ).json()["query"]["pages"]
     teams = {}
     for page in pages.values():
@@ -203,21 +212,60 @@ def team_logos(fetcher: Fetcher) -> dict[str, Any]:
         time.sleep(1)
         entry = {
             "dark": _is_dark(image),
-            "logo": _save(image, "teams", LOGOS[name][0], (160, 160)),
+            "color": _color(image),
+            "logo": _save(image, "teams", COMMONS_LOGOS[name][0], (160, 160)),
             "licence": licence,
             "author": _plain(meta.get("Artist", "")),
             "source": info["descriptionurl"],
         }
-        teams.update(dict.fromkeys(LOGOS[name], entry))
+        teams.update(dict.fromkeys(COMMONS_LOGOS[name], entry))
     return teams
+
+
+def grid_logos(fetcher: Fetcher) -> dict[str, Any]:
+    with TEAMS.open(encoding="utf-8") as lines:
+        wanted = {
+            row["team"]: row["grid_id"]
+            for row in csv.DictReader(lines)
+            if row["grid_id"] and row["team"] not in NO_LOGO
+        }
+    client = GridClient(Settings.from_env(), min_interval=SERIES_INTERVAL)
+    ids = sorted(set(wanted.values()))
+    urls: dict[str, str] = {}
+    # GraphQL laisse nommer plusieurs lectures dans une requête : trois suffisent.
+    for start in range(0, len(ids), 25):
+        batch = ids[start : start + 25]
+        fields = " ".join(f'team{key}: team(id: "{key}") {{ logoUrl }}' for key in batch)
+        found = client.query(CENTRAL_DATA, f"{{ {fields} }}", {})
+        urls |= {key: found[f"team{key}"]["logoUrl"] for key in batch if found[f"team{key}"]}
+    client.close()
+
+    def load(item: tuple[str, str]) -> tuple[str, dict[str, Any]] | None:
+        team, key = item
+        if key not in urls or urls[key].endswith("/generic"):
+            print(f"sans logo chez GRID : {team}")
+            return None
+        image = _trim(fetcher.image(urls[key]))
+        return team, {
+            "dark": _is_dark(image),
+            "color": _color(image),
+            "logo": _save(image, "teams", team, (160, 160)),
+            "source": "GRID",
+        }
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return dict(entry for entry in pool.map(load, wanted.items()) if entry)
 
 
 def main() -> None:
     fetcher = Fetcher()
+    # Les logos se renouvellent en entier : une équipe disparue n'en laisse pas.
+    for old in (IMAGES / "teams").glob("*.webp"):
+        old.unlink()
     with ThreadPoolExecutor(max_workers=2) as pool:
         game = pool.submit(game_images, fetcher)
-        teams = pool.submit(team_logos, fetcher)
-        index = {**game.result(), "teams": teams.result()}
+        teams = pool.submit(grid_logos, fetcher)
+        index = {**game.result(), "teams": {**teams.result(), **commons_logos(fetcher)}}
     (IMAGES / "index.json").write_text(
         json.dumps(index, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
         encoding="utf-8",
