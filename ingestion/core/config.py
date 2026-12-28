@@ -7,7 +7,7 @@ clé, aucun contact ne doit apparaître dans le reste du code.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -46,6 +46,7 @@ class Settings:
     opendota_api_key: str | None = None
     balldontlie_api_key: str | None = None
     liquipedia_user_agent: str | None = None
+    grid_api_key: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(
@@ -64,4 +65,5 @@ class Settings:
             opendota_api_key=_optional("OPENDOTA_API_KEY"),
             balldontlie_api_key=_optional("BALLDONTLIE_API_KEY"),
             liquipedia_user_agent=_optional("LIQUIPEDIA_USER_AGENT"),
+            grid_api_key=_optional("GRID_API_KEY"),
         )

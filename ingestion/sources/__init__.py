@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 from ingestion.core.config import Settings
 from ingestion.core.source import Source
-from ingestion.sources import liquipedia, liquipedia_matches, opendota
+from ingestion.sources import grid, liquipedia, liquipedia_matches, opendota
 
 Factory = Callable[[Settings], Source]
 
@@ -44,6 +44,8 @@ WIKIS_AVEC_MATCHS = (liquipedia.VALORANT,)
 
 _FACTORIES: dict[str, Factory] = {
     str(opendota.KEY): lambda settings: opendota.OpenDotaProMatches(settings=settings),
+    str(grid.SERIES_KEY): lambda settings: grid.GridSeries(settings=settings),
+    str(grid.STATES_KEY): lambda settings: grid.GridSeriesStates(settings=settings),
     **{str(wiki.key): _tournois(wiki) for wiki in liquipedia.WIKIS},
     **{
         str(wiki.flux("tournament_matches")): _liens_vers_les_matchs(wiki)

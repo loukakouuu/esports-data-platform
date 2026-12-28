@@ -14,6 +14,7 @@ ENV_VARS = (
     "OPENDOTA_API_KEY",
     "BALLDONTLIE_API_KEY",
     "LIQUIPEDIA_USER_AGENT",
+    "GRID_API_KEY",
 )
 
 
@@ -54,3 +55,13 @@ def test_le_user_agent_par_defaut_est_identifiant_et_impersonnel() -> None:
     assert "esports-data-platform" in DEFAULT_USER_AGENT
     assert "github.com/loukakouuu" in DEFAULT_USER_AGENT
     assert "@" not in DEFAULT_USER_AGENT
+
+
+def test_la_cle_grid_ne_s_affiche_pas(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Une configuration journalisée par mégarde ne doit pas livrer la clé."""
+    monkeypatch.setenv("GRID_API_KEY", "secret")
+
+    settings = Settings.from_env(use_dotenv=False)
+
+    assert settings.grid_api_key == "secret"
+    assert "secret" not in repr(settings)

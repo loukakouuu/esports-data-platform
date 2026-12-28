@@ -141,13 +141,16 @@ class HttpClient:
 
     def get(self, url: str, params: Mapping[str, Any] | None = None) -> httpx.Response:
         """Effectue un GET en respectant cadence et politique de reprise."""
+        return self._send("GET", url, params=params)
+
+    def _send(self, method: str, url: str, **options: Any) -> httpx.Response:
         last_error = "aucune tentative"
         status: int | None = None
         for attempt in range(1, self._retry.max_attempts + 1):
             self._limiter.acquire()
             retry_after: float | None = None
             try:
-                response = self._client.get(url, params=params)
+                response = self._client.request(method, url, **options)
             except httpx.TransportError as exc:
                 last_error = f"erreur de transport : {exc}"
                 status = None
@@ -184,7 +187,18 @@ class HttpClient:
 
     def get_json(self, url: str, params: Mapping[str, Any] | None = None) -> Any:
         """GET dont la réponse est attendue en JSON."""
-        response = self.get(url, params)
+        return self._as_json(self.get(url, params), url)
+
+    def post_json(self, url: str, body: Any, headers: Mapping[str, str] | None = None) -> Any:
+        """POST d'un corps JSON, réponse attendue en JSON.
+
+        Réessayé comme un GET : à réserver aux appels qui ne modifient rien,
+        ce qu'est une lecture GraphQL.
+        """
+        return self._as_json(self._send("POST", url, json=body, headers=headers), url)
+
+    @staticmethod
+    def _as_json(response: httpx.Response, url: str) -> Any:
         try:
             return response.json()
         except ValueError as exc:
