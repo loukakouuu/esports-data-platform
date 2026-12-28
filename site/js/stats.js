@@ -1,7 +1,7 @@
 // Les statistiques d'un joueur, calculées d'une seule façon partout sur le site.
 
 import { quote } from "./parameters.js";
-import { params, where } from "./state.js";
+import { params, region, where } from "./state.js";
 
 export const METRICS = {
   rating: { label: "Rating", title: "Rating du projet : 1,00 est le joueur moyen du circuit", digits: 2 },
@@ -35,4 +35,8 @@ export function playersSql({ use = [], order = "rating", desc = true, limit = 10
   FROM lignes LEFT JOIN clutchs USING (player)
   WHERE manches >= ${minimum} ORDER BY ${metric} ${desc ? "DESC" : "ASC"} NULLS LAST, nom LIMIT ${limit}`;
 }
+// Une ligne par équipe et par carte jouée, ligue chinoise comprise.
+export const teamMaps = ({ use = [], scope = {}, asked = "TRUE" } = {}) => `SELECT * FROM (SELECT map_key, map_name, unnest([side_1_team, side_2_team]) AS team, unnest([1, 2]) = winning_side AS won_map FROM fct_map WHERE ${where({ use, ...scope })})
+  WHERE team IS NOT NULL AND ${asked}${region() ? ` AND team IN (SELECT team FROM dim_team WHERE region = ${quote(region())})` : ""}`;
+
 export const isPlayer = (id, alias = "") => `lower(${alias}player) = lower(${quote(id)})`;

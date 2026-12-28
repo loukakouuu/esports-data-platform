@@ -4,6 +4,7 @@ import { query, records } from "./db.js";
 import { format, h } from "./dom.js";
 import { lexicon } from "./lexicon.js";
 import { images, keepUrl, params, REGIONS, setParams, shortName, teams, to, where } from "./state.js";
+import { teamMaps } from "./stats.js";
 import { find } from "./words.js";
 
 export { records };
@@ -71,12 +72,12 @@ export const empty = (text = "Rien ne correspond à ces filtres.") => h("p", { c
 
 export const rating = (value) => value === null || value === undefined ? "–" : h("span", { class: value >= 1.1 ? "win" : value < 0.9 ? "loss" : null }, value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 export const metricText = (name, value, metric) => name === "rating" ? rating(value) : value === null || value === undefined ? "–" : (metric?.digits ? value.toLocaleString("fr-FR", { minimumFractionDigits: metric.digits }) : format(value)) + (metric?.unit ?? "");
-export const chinaNote = () => params.region === "china" ? h("p", { class: "note" }, "La ligue chinoise ne figure ici que par ses matchs internationaux : Liquipedia, d'où viennent les feuilles de match, ne nous l'a pas donnée. La saison entière de ses joueurs, côté duels et armes, est dans ", h("a", { href: to("joueurs") }, "Joueurs"), " et ", h("a", { href: to("armes") }, "Armes"), ".") : null;
+export const chinaNote = () => params.region === "china" || /China/.test(params.competition ?? "") ? h("p", { class: "note" }, "De la ligue chinoise, GRID nous donne les scores, pas les feuilles de match : ici, joueurs, agents et veto ne comptent que les tournois internationaux.") : null;
 
 // Les filtres qu'une page peut demander. Le premier choix dit de quoi il s'agit.
 const FILTERS = {
   competition: { label: "Tournoi", first: "Tous les tournois", options: async (among) => (await query(`SELECT tournament_name FROM fct_series WHERE ${among ? `series_key IN (${among})` : where({ competition: null })} GROUP BY 1 ORDER BY min(played_at) DESC`)).rows.map(([value]) => [value, shortName(value)]) },
-  equipe: { label: "Équipe", first: "Toutes les équipes", options: async () => (await query(`SELECT DISTINCT team FROM fct_player_map WHERE ${where({ competition: null, sheet: true })} AND team IS NOT NULL ORDER BY lower(team)`)).rows.map(([value]) => [value, value]) },
+  equipe: { label: "Équipe", first: "Toutes les équipes", options: async () => (await query(`SELECT DISTINCT team FROM (${teamMaps({ scope: { competition: null } })}) ORDER BY lower(team)`)).rows.map(([value]) => [value, value]) },
   agent: { label: "Agent", first: "Tous les agents", options: async () => Object.keys(images.agents).sort().map((name) => [name, name]) },
   role: { label: "Rôle", first: "Tous les rôles", options: async () => [...new Set(Object.values(images.agents).map((agent) => agent.role))].sort().map((name) => [name, name]) },
   carte: { label: "Carte", first: "Toutes les cartes", options: async () => (await query(`SELECT DISTINCT map_name FROM fct_map WHERE ${where({ competition: null })} AND map_name IS NOT NULL ORDER BY 1`)).rows.map(([value]) => [value, value]) },

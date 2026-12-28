@@ -38,7 +38,7 @@ l'offre gratuite Riot Games Open Access : GraphQL, clé sur inscription, vingt
 listes et six états de rencontre par minute. Elle seule donne l'arme de chaque
 kill et les survivants de chaque manche. Aucune réponse de GRID n'est versée au
 dépôt : ses conditions de redistribution ne sont pas publiées. Le bilan et le
-site n'en donnent que des totaux par joueur.
+site n'en donnent que des totaux par joueur, et les scores de la ligue chinoise.
 
 Les trois se ressemblent si peu que le noyau ne peut pas les supposer
 semblables : JSON contre wikitexte, identifiant décroissant contre jeton de
@@ -140,8 +140,9 @@ médaille, les fonctions JSON et de fuseau horaire, qui se chargent à la demand
 n'y sont pas disponibles.
 
 Les données sont un instantané : elles changent quand on relance l'export. La
-ligue chinoise en est absente côté Liquipedia, et n'apparaît que dans les totaux
-GRID. Le moteur vient de jsDelivr au premier chargement.
+ligue chinoise manque côté Liquipedia : ses 143 rencontres viennent de GRID, avec
+leurs scores par carte et par camp, mais sans feuille de joueur, agent ni veto.
+La colonne `source_name` dit d'où vient chaque ligne. Le moteur vient de jsDelivr au premier chargement.
 
 **Images.** Agents, cartes et armes appartiennent à Riot Games et sont employés
 selon sa politique « Legal Jibber Jabber », sans but commercial. Les logos

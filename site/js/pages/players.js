@@ -40,13 +40,13 @@ export async function playerList(page) {
 }
 
 // La ligue chinoise n'a pas de feuille de match ici ; GRID en donne les totaux.
-async function chineseSeason() {
-  if (params.region !== "china" || params.competition || params.carte) return null;
+export async function chineseSeason(team = params.equipe) {
+  if ((params.region !== "china" && !team) || params.competition || params.carte) return null;
   const names = params.recherche ? find(params.recherche, (await lexicon()).filter((entry) => entry.kind === "grid" || entry.kind === "equipe")).map((hit) => quote(hit.entry.value)) : null;
   const rows = await records(`SELECT player_name, last_team, main_agent, maps_played, rounds_played, round(kills / nullif(deaths, 0), 2) AS kd, round(kills / rounds_played, 2) AS kpr,
     round(100 * first_kills / rounds_played, 1) AS fk, round(100 * rounds_survived / rounds_played, 1) AS survie, last_standing_won AS seul
     FROM agg_player_survival WHERE last_team IN (SELECT team FROM dim_team WHERE region = 'china') AND ${names ? `(player_name IN (${names.join(", ") || "''"}) OR last_team IN (${names.join(", ") || "''"}))` : "rounds_played >= 0.25 * (SELECT max(rounds_played) FROM agg_player_survival)"}
-    ${params.equipe ? `AND last_team = ${quote(params.equipe)}` : ""} ORDER BY kd DESC, player_name`);
+    ${team ? `AND last_team = ${quote(team)}` : ""} ORDER BY kd DESC, player_name`);
   if (!rows.length) return null;
   return h("section", { class: "stack" }, h("div", {}, h("h2", {}, "La saison entière, ligue chinoise comprise"), h("p", { class: "muted small", style: "margin-top:6px" }, "D'après GRID, qui ne publie ni ADR ni KAST : pas de Rating possible.")),
     dataTable(rows, [

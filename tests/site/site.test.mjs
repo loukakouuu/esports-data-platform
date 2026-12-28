@@ -111,3 +111,14 @@ test("les poules se classent aux victoires puis à la différence de cartes", ()
   assert.deepEqual(pool.tables.map((table) => table.name), ["Groupe A", "Groupe B"]);
   assert.deepEqual(pool.tables[0].rows.map((row) => [row.team, row.won, row.mapsWon - row.mapsLost]), [["A", 1, 1], ["C", 1, 0], ["B", 1, -1]]);
 });
+
+test("un tournoi venu de GRID se lit par ses phases, sans numéro de tour", () => {
+  const found = phases([
+    match("x", "A", "B", [2, 0]), match("x", "C", "D", [2, 1]), match("x", "A", "C", [2, 1]),
+    match("x", "B", "D", [2, 0]), match("x", "C", "B", [0, 2]), match("x", "A", "B", [1, 3]),
+  ].map((row, index) => ({ ...row, page_title: `GRID Playoffs #000${index + 1}` })));
+  assert.equal(found[0].title, "Tableau final");
+  assert.deepEqual(podium(found), ["B", "A", "C"]);
+  const [pool] = phases([{ ...match("x", "A", "B", [2, 0]), page_title: "GRID Group Omega #0001" }]);
+  assert.equal(pool.tables[0].name, "Groupe Omega");
+});

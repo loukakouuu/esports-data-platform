@@ -5,8 +5,9 @@
 
 Les deux sources n'ont pas le même statut. Liquipedia est sous CC-BY-SA : ses
 tables sortent en entier, avec attribution. GRID ne publie pas ses conditions de
-redistribution : l'export public n'en donne que des totaux par joueur, et le
-détail manche par manche reste sur la machine qui l'a collecté.
+redistribution : l'export public n'en donne que des totaux par joueur et, sur
+décision de l'auteur, les scores de la ligue chinoise que Liquipedia n'a pas
+donnés. Le détail manche par manche reste sur la machine qui l'a collecté.
 """
 
 from __future__ import annotations
@@ -62,6 +63,7 @@ NOTES = {
     "season": "Année de début du tournoi",
     "series_key": "Identifiant d'une rencontre (Bo1, Bo3 ou Bo5)",
     "side": "Camp 1 ou 2 de la feuille de match ; attaque ou défense chez GRID",
+    "source_name": "liquipedia, ou grid pour la ligue chinoise",
     "tier_rank": "Niveau du tournoi : 1 pour l'élite, 5 pour l'amateur",
     "tournament_name": "Compétition",
     "weapon": "Arme ou compétence",
@@ -123,13 +125,15 @@ EXPORTS = (
     Export(
         "fct_series",
         LIQUIPEDIA,
-        "Une rencontre par ligne : équipes, score en cartes, vainqueur.",
+        "Une rencontre par ligne : équipes, score en cartes, vainqueur. "
+        "La ligue chinoise vient de GRID, voir source_name.",
         _with_tournament("fct_series"),
     ),
     Export(
         "fct_map",
         LIQUIPEDIA,
-        "Une carte jouée par ligne : score, camps, veto, statistiques d'équipe.",
+        "Une carte jouée par ligne : score, camps, veto, statistiques d'équipe. "
+        "Ligue chinoise d'après GRID : score et camps seulement.",
         _with_tournament("fct_map"),
     ),
     Export(

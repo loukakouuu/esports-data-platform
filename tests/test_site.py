@@ -1,8 +1,8 @@
 """Les tables du site, et les requêtes livrées avec lui.
 
 Deux choses doivent rester vraies : la version publique ne contient de GRID que
-des totaux par joueur, et chaque requête proposée au visiteur s'exécute sur les
-tables réellement publiées.
+des totaux par joueur et les scores de la ligue chinoise, et chaque requête
+proposée au visiteur s'exécute sur les tables réellement publiées.
 """
 
 from __future__ import annotations
@@ -45,6 +45,26 @@ def test_la_version_publiee_ne_donne_de_grid_que_des_totaux() -> None:
         if table["source"] == GRID:
             colonnes = {colonne["name"] for colonne in table["columns"]}
             assert not colonnes & DETAIL, table["name"]
+
+
+def test_les_matchs_venus_de_grid_ne_sont_que_des_scores_chinois() -> None:
+    lire = duckdb.connect()
+    etrangers = lire.execute(
+        f"SELECT DISTINCT tournament_name FROM '{(PUBLIC / 'fct_series.parquet').as_posix()}' "
+        "WHERE source_name = 'grid' AND tournament_name NOT LIKE 'VCT 2026: China %'"
+    ).fetchall()
+    assert etrangers == []
+    details = lire.execute(
+        "SELECT count(*) FILTER (WHERE coalesce(duration_seconds, side_1_first_kills, "
+        "side_1_clutches, side_1_post_plant_played) IS NOT NULL), count(*) > 0 "
+        f"FROM '{(PUBLIC / 'fct_map.parquet').as_posix()}' WHERE source_name = 'grid'"
+    ).fetchone()
+    assert details == (0, True)
+    # Aucune feuille de joueur ni manche ne suit ces matchs.
+    for table in ("fct_player_map", "fct_round", "fct_veto"):
+        chemin = (PUBLIC / f"{table}.parquet").as_posix()
+        requete = f"SELECT count(*) FROM '{chemin}' WHERE series_key LIKE 'grid:%'"
+        assert lire.execute(requete).fetchone() == (0,), table
 
 
 def test_chaque_image_est_la_et_chaque_logo_dit_sa_provenance() -> None:

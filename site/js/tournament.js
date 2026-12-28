@@ -4,9 +4,13 @@
 // « CHAMP26PLF R02-M001 » pour un tableau. Le code dit la phase et l'ordre, pas le
 // côté du tableau : on le déduit des défaites déjà subies dans cette phase.
 
+// GRID n'a pas de code : le projet lui en écrit un, « GRID Group Alpha #0003 ».
+const GRID = /^GRID (.+) #(\d+)$/;
 const CODE = /^Match:ID (\S+) (?:R(\d+)-M(\d+)|(\d+)|(RxMTP))$/;
 
 export function decode(title) {
+  const named = GRID.exec(title);
+  if (named) return { phase: named[1], round: /^Group /.test(named[1]) ? null : 1, slot: Number(named[2]), named: true };
   const found = CODE.exec(title);
   if (!found) return { phase: "", round: null, slot: 0 };
   const [, phase, round, slot, order, third] = found;
@@ -24,7 +28,11 @@ export function bracket(matches) {
   const sides = [];
   let final = null;
   let third = null;
-  for (const match of [...matches].sort(byTime)) {
+  const ordered = [...matches].sort(byTime);
+  const top = Math.max(...matches.filter((match) => !match.third).map((match) => match.round));
+  // Sans numéro de tour, seul le dernier match joué peut être la finale.
+  const closing = (match) => match.named ? match === ordered.at(-1) : match.round === top;
+  for (const match of ordered) {
     const teams = [match.side_1_team, match.side_2_team];
     const [a, b] = teams.map((team) => losses.get(team) ?? 0);
     const loser = loserOf(match);
@@ -32,7 +40,7 @@ export function bracket(matches) {
     if (match.third) { third = match; continue; }
     // Seule la grande finale oppose deux équipes au passé différent.
     const level = Math.max(a, b);
-    if (a !== b && match.round === Math.max(...matches.filter((other) => !other.third).map((other) => other.round))) { final = match; continue; }
+    if (a !== b && closing(match)) { final = match; continue; }
     const rounds = teams.map((team) => { const known = depth.get(team); return known && known.level === level ? known.round : 0; });
     const round = Math.max(...rounds) + 1;
     for (const team of teams) depth.set(team, { level, round });
@@ -87,13 +95,14 @@ export function phases(rows) {
     if (matches.some((match) => match.round !== null)) { found.push({ kind: "bracket", matches, ...bracket(matches) }); pool = null; continue; }
     if (!pool) { pool = { kind: "groups", matches: [], letters: new Map() }; found.push(pool); }
     pool.matches.push(...matches);
-    const letter = /Gr([A-H])$/.exec(code)?.[1];
+    const letter = /(?:Gr|Group )([A-H]|Alpha|Omega)$/.exec(code)?.[1];
     if (letter) for (const match of matches) pool.letters.set(match.side_1_team, letter);
   }
   const swiss = /Masters/.test(rows[0]?.tournament_name ?? "");
   const brackets = found.filter((phase) => phase.kind === "bracket");
+  const NAMES = { "Seeding Bracket": "Placement", "Play-Ins": "Barrages" };
   for (const phase of found) {
-    if (phase.kind === "bracket") { phase.title = phase === brackets.at(-1) ? "Tableau final" : brackets.length > 1 && phase === brackets[0] ? "Barrages" : "Tableau"; continue; }
+    if (phase.kind === "bracket") { phase.title = NAMES[phase.matches[0].phase] ?? (phase === brackets.at(-1) ? "Tableau final" : brackets.length > 1 && phase === brackets[0] ? "Barrages" : "Tableau"); continue; }
     phase.title = swiss ? "Phase suisse" : "Poules";
     phase.tables = groups(phase.matches).map((table) => ({ name: table.map((row) => phase.letters.get(row.team)).find(Boolean), rows: table }))
       .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
@@ -122,5 +131,5 @@ export function qualified(found) {
 }
 
 export function regionOf(name) {
-  return /Game Changers/.test(name) ? "gc" : /Americas/.test(name) ? "americas" : /EMEA/.test(name) ? "emea" : /Pacific/.test(name) ? "pacific" : "international";
+  return /Game Changers/.test(name) ? "gc" : /Americas/.test(name) ? "americas" : /EMEA/.test(name) ? "emea" : /Pacific/.test(name) ? "pacific" : /China/.test(name) ? "china" : "international";
 }

@@ -252,8 +252,12 @@ sombre seulement. Ajouter un jeu : `games.js`.
   saison est la plus récente du circuit principal.
 - **Région** : celle de l'équipe, tous tournois confondus, par la graine
   `valorant_team` (région, abréviation, identifiant GRID). Une équipe absente fait
-  échouer `assert_equipes_toutes_situees`. La ligue chinoise n'a pas de match ici,
-  seulement les totaux GRID par joueur : le site le dit.
+  échouer `assert_equipes_toutes_situees`. La ligue chinoise vient de GRID, scores
+  de matchs et de cartes seulement (publication accordée par l'auteur le
+  2026-12-28) ; `fct_series.source_name` la distingue. Partout ailleurs Liquipedia
+  fait foi : ne pas y mêler GRID, chaque match compterait double.
+- **« Plummet » est Summit** : le nom de code qu'emploie GRID jusqu'au 19 juillet
+  2026, vérifié sur cinq cartes communes. Traduit en staging.
 - **Rating** maison dans `fct_player_map`, formule au README. Ne jamais le
   présenter comme celui de vlr.gg.
 - **Affiche d'un tournoi** : `tournament.js` déduit phases, côtés et podium du code

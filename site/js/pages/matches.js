@@ -4,7 +4,7 @@ import { format, h, s } from "../dom.js";
 import { quote } from "../parameters.js";
 import { asked, SERIES } from "../lexicon.js";
 import { params, shortName, to, where } from "../state.js";
-import { agentIcon, chinaNote, crest, dataTable, day, listPage, longDay, MATCH, matchCard, nothing, playerLink, rating, records, splash, teamColor } from "../ui.js";
+import { agentIcon, crest, dataTable, day, listPage, longDay, MATCH, matchCard, nothing, playerLink, rating, records, splash, teamColor } from "../ui.js";
 
 const STEP = 60;
 
@@ -22,11 +22,11 @@ export async function matchList(page) {
       if (params.equipe) conditions.push(`${quote(params.equipe)} IN (side_1_team, side_2_team)`);
       if (params.carte) conditions.push(`series_key IN (SELECT series_key FROM fct_map WHERE map_name = ${quote(params.carte)})`);
       const rows = await records(`SELECT ${MATCH}, count(*) OVER () AS total FROM fct_series WHERE ${conditions.join(" AND ")} ORDER BY played_at DESC, series_key LIMIT ${shown}`);
-      if (!rows.length) return [chinaNote(), await nothing()];
+      if (!rows.length) return nothing();
       const days = Map.groupBy ? Map.groupBy(rows, (row) => longDay(row.played_at)) : rows.reduce((map, row) => map.set(longDay(row.played_at), [...(map.get(longDay(row.played_at)) ?? []), row]), new Map());
       const holder = h("div", {});
       const total = rows[0].total;
-      holder.append(chinaNote() ?? "", h("p", { class: "muted small" }, `${format(total)} match${total > 1 ? "s" : ""}`),
+      holder.append(h("p", { class: "muted small" }, `${format(total)} match${total > 1 ? "s" : ""}`),
         ...[...days].flatMap(([date, found]) => [h("h3", { class: "day" }, date), h("div", { class: "matches" }, found.map(matchCard))]));
       if (shown < total) holder.append(h("p", { style: "margin-top:20px" }, h("button", { type: "button", onclick: async () => { shown += STEP; holder.replaceWith(await render()); } }, "Afficher plus de matchs")));
       return holder;
@@ -65,7 +65,7 @@ const SHEET = [
 ];
 
 export async function matchPage(page, id) {
-  const [match] = await records(`SELECT ${MATCH} FROM fct_series WHERE series_key = ${quote(id)}`);
+  const [match] = await records(`SELECT ${MATCH}, source_name FROM fct_series WHERE series_key = ${quote(id)}`);
   if (!match) return page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, "Match introuvable"), h("a", { href: to("matchs") }, "Voir tous les matchs")));
   const [maps, veto, rounds, sheets] = await Promise.all([
     records(`SELECT * FROM fct_map WHERE series_key = ${quote(id)} ORDER BY map_number`),
@@ -88,13 +88,14 @@ export async function matchPage(page, id) {
     [...tabs.children].forEach((tab, position) => tab.setAttribute("aria-pressed", String(position === index + 1)));
     if (index < 0) return detail.replaceChildren(sheet("tout"));
     const map = maps[index];
-    const halves = (side) => h("div", {}, h("strong", {}, teams[side - 1]), h("div", { class: "small muted" }, `Attaque ${format(map[`side_${side}_atk_rounds`])}, défense ${format(map[`side_${side}_def_rounds`])}`));
-    detail.replaceChildren(
-      h("div", { class: "mapbanner" }, splash(map.map_name), halves(1), h("div", { style: "text-align:center" }, h("div", { class: "s" }, `${map.side_1_rounds} : ${map.side_2_rounds}`),
-        h("div", { class: "small" }, map.map_name, map.picked_by ? `, choix de ${map.picked_by}` : map.is_decider ? ", carte décisive" : "", map.duration_seconds ? `, ${Math.round(map.duration_seconds / 60)} min` : "")), halves(2)),
-      timeline(rounds.filter((round) => round.map_key === map.map_key), teams), sheet(map.map_key));
+    detail.replaceChildren(banner(map), timeline(rounds.filter((round) => round.map_key === map.map_key), teams), sheet(map.map_key));
   }
-  choose(-1);
+  function banner(map) {
+    const halves = (side) => h("div", {}, h("strong", {}, teams[side - 1]), h("div", { class: "small muted" }, `Attaque ${format(map[`side_${side}_atk_rounds`])}, défense ${format(map[`side_${side}_def_rounds`])}`));
+    return h("div", { class: "mapbanner" }, splash(map.map_name), halves(1), h("div", { style: "text-align:center" }, h("div", { class: "s" }, `${map.side_1_rounds} : ${map.side_2_rounds}`),
+        h("div", { class: "small" }, map.map_name, map.picked_by ? `, choix de ${map.picked_by}` : map.is_decider ? ", carte décisive" : "", map.duration_seconds ? `, ${Math.round(map.duration_seconds / 60)} min` : "")), halves(2));
+  }
+  if (sheets.length) choose(-1);
 
   const score = (side) => h(match.winning_side === side ? "b" : "span", {}, String(match[`side_${side}_maps`]));
   const team = (name) => h("a", { class: "t", href: to("equipe", name) }, crest(name, 84), h("span", {}, name));
@@ -105,5 +106,6 @@ export async function matchPage(page, id) {
         h("p", { style: "text-align:center" }, h("a", { href: to("tournoi", match.tournament_name) }, shortName(match.tournament_name)), `, ${day(match.played_at)}`))),
     h("div", { class: "wrap" },
       veto.length ? h("section", {}, h("h2", { style: "margin-bottom:12px" }, "Veto"), h("ol", { class: "veto" }, veto.map((step) => h("li", { class: step.action }, splash(step.map_name), step.map_name, h("small", {}, `${ACTIONS[step.action] ?? step.action}${step.team ? ` par ${step.team}` : ""}`))))) : null,
-      h("section", { class: "stack" }, h("h2", {}, "Feuille de match"), tabs, detail)));
+      sheets.length ? h("section", { class: "stack" }, h("h2", {}, "Feuille de match"), tabs, detail)
+        : h("section", { class: "stack" }, h("h2", {}, "Cartes"), maps.map(banner), h("p", { class: "muted small" }, match.source_name === "grid" ? `Scores d'après GRID, sans feuille de joueur.${match.side_1_maps + match.side_2_maps > maps.length ? " Une carte du match y manque." : ""}` : "Pas de feuille de match."))));
 }

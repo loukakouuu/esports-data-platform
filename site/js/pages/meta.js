@@ -16,10 +16,10 @@ export async function agentList(page) {
       const rows = await records(`SELECT agent, count(*) AS fois, round(100 * count(*) / (SELECT count(DISTINCT (map_key, team)) FROM fct_player_map WHERE ${scope}), 1) AS presence,
         round(100 * avg(won_map::INT), 1) AS victoires, round(sum(acs * rounds_played) / sum(rounds_played), 1) AS acs, round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating
         FROM fct_player_map WHERE ${where({ use: ["carte", "role"], sheet: true })} AND agent IS NOT NULL AND ${sql} GROUP BY 1 ORDER BY fois DESC`);
-      if (!rows.length) return nothing();
-      return h("div", { class: "tiles", style: "--min:310px" }, rows.map((row) => h("a", { class: "tile agentcard", href: to("joueurs", null, { agent: row.agent, carte: params.carte, competition: params.competition }), style: `--c:${agentColor(row.agent)}` },
+      if (!rows.length) return [chinaNote(), await nothing()];
+      return [chinaNote(), h("div", { class: "tiles", style: "--min:310px" }, rows.map((row) => h("a", { class: "tile agentcard", href: to("joueurs", null, { agent: row.agent, carte: params.carte, competition: params.competition }), style: `--c:${agentColor(row.agent)}` },
         images.agents[row.agent] ? picture(images.agents[row.agent].portrait, { class: "p" }) : null, h("div", {}, h("h3", {}, row.agent), h("span", { class: "small" }, images.agents[row.agent]?.role ?? "")),
-        h("div", { class: "facts" }, fact(`${format(row.presence)} %`, "présence"), fact(`${format(row.victoires)} %`, "victoires"), fact(metricText("rating", row.rating), "Rating")), meter(row.presence, "#fff"))));
+        h("div", { class: "facts" }, fact(`${format(row.presence)} %`, "présence"), fact(`${format(row.victoires)} %`, "victoires"), fact(metricText("rating", row.rating), "Rating")), meter(row.presence, "#fff"))))];
     },
   });
 }
@@ -36,10 +36,10 @@ export async function mapList(page) {
       ]);
       if (!rows.length) return [chinaNote(), empty()];
       const vetoOf = new Map(veto.map((row) => [row.map_name, row]));
-      return h("div", { class: "tiles", style: "--min:380px" }, rows.map((row) => h("a", { class: "tile map", style: "min-height:300px", href: to("carte", row.map_name, { competition: params.competition }) }, splash(row.map_name), h("h3", { style: "font-size:2.2rem" }, row.map_name),
+      return [chinaNote(), h("div", { class: "tiles", style: "--min:380px" }, rows.map((row) => h("a", { class: "tile map", style: "min-height:300px", href: to("carte", row.map_name, { competition: params.competition }) }, splash(row.map_name), h("h3", { style: "font-size:2.2rem" }, row.map_name),
         h("div", { class: "row", style: "gap:4px" }, agents.filter((found) => found.map_name === row.map_name).map((found) => agentIcon(found.agent, 32))),
-        h("div", { class: "facts" }, fact(format(row.cartes), "jouée"), fact(`${format(row.attaque)} %`, "attaque"), fact(`${vetoOf.get(row.map_name)?.choisie ?? 0} / ${vetoOf.get(row.map_name)?.interdite ?? 0}`, "choisie / interdite"), fact(`${format(row.prolongation)} %`, "prolongations")),
-        meter(row.attaque, "var(--accent)"))));
+        h("div", { class: "facts" }, fact(format(row.cartes), "jouée"), fact(`${format(row.attaque)} %`, "attaque"), vetoOf.has(row.map_name) ? fact(`${vetoOf.get(row.map_name).choisie} / ${vetoOf.get(row.map_name).interdite}`, "choisie / interdite") : null, fact(`${format(row.prolongation)} %`, "prolongations")),
+        meter(row.attaque, "var(--accent)"))))];
     },
   });
 }

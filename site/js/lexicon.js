@@ -12,7 +12,7 @@ async function build() {
   const [players, grid, sides, events] = await Promise.all([
     records("SELECT player, arg_max(player_name, played_at) AS nom, arg_max(team, played_at) AS equipe, mode(agent) AS agent FROM fct_player_map GROUP BY 1 ORDER BY count(*) DESC"),
     records("SELECT player_name, last_team, main_agent FROM agg_player_survival ORDER BY rounds_played DESC"),
-    records("SELECT team FROM fct_player_map WHERE team IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC"),
+    records("SELECT team FROM (SELECT unnest([side_1_team, side_2_team]) AS team FROM fct_series) WHERE team IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC"),
     records("SELECT tournament_name, count(*) AS matchs FROM fct_series GROUP BY 1 ORDER BY max(played_at) DESC"),
   ]);
   const known = new Set(players.flatMap((row) => [fold(row.nom), fold(row.player)]));

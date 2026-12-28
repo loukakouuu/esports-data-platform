@@ -49,7 +49,7 @@
     {
      "name": "source_name",
      "type": "VARCHAR",
-     "note": null
+     "note": "liquipedia, ou grid pour la ligue chinoise"
     },
     {
      "name": "page_title",
@@ -161,10 +161,10 @@
   {
    "name": "fct_series",
    "source": "Liquipedia",
-   "description": "Une rencontre par ligne : équipes, score en cartes, vainqueur.",
+   "description": "Une rencontre par ligne : équipes, score en cartes, vainqueur. La ligue chinoise vient de GRID, voir source_name.",
    "file": "fct_series.parquet",
-   "bytes": 14976,
-   "rows": 577,
+   "bytes": 17139,
+   "rows": 720,
    "columns": [
     {
      "name": "tournament_name",
@@ -184,7 +184,7 @@
     {
      "name": "source_name",
      "type": "VARCHAR",
-     "note": null
+     "note": "liquipedia, ou grid pour la ligue chinoise"
     },
     {
      "name": "page_title",
@@ -233,7 +233,7 @@
     },
     {
      "name": "map_count",
-     "type": "INTEGER",
+     "type": "BIGINT",
      "note": null
     },
     {
@@ -261,10 +261,10 @@
   {
    "name": "fct_map",
    "source": "Liquipedia",
-   "description": "Une carte jouée par ligne : score, camps, veto, statistiques d'équipe.",
+   "description": "Une carte jouée par ligne : score, camps, veto, statistiques d'équipe. Ligue chinoise d'après GRID : score et camps seulement.",
    "file": "fct_map.parquet",
-   "bytes": 44232,
-   "rows": 1477,
+   "bytes": 49767,
+   "rows": 1846,
    "columns": [
     {
      "name": "tournament_name",
@@ -280,6 +280,11 @@
      "name": "circuit",
      "type": "VARCHAR",
      "note": "open, ou game_changers"
+    },
+    {
+     "name": "source_name",
+     "type": "VARCHAR",
+     "note": "liquipedia, ou grid pour la ligue chinoise"
     },
     {
      "name": "tier_rank",
@@ -838,7 +843,7 @@
    "source": "Liquipedia",
    "description": "La saison d'un joueur : totaux et taux.",
    "file": "agg_player_season.parquet",
-   "bytes": 40646,
+   "bytes": 40640,
    "rows": 406,
    "columns": [
     {
