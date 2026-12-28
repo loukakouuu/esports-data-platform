@@ -270,6 +270,11 @@ sombre seulement. Ajouter un jeu : `games.js`.
   (« Requester forbidden ») et ses `roles` sont vides ; Commons n'a presque que
   d'anciens joueurs ; Liquipedia est exclue (vérifié le 2026-12-28). Le rôle
   affiché vient des agents joués (`roleSql`).
+- **Mort en dernier : introuvable.** Ni les pages Liquipedia ni l'état GRID (schéma
+  relu le 2026-12-28) ne datent les morts. L'indicateur proche est `last_standing`,
+  affiché « Dernier en vie » : seul de son équipe encore debout en fin de manche.
+- **3K, 4K, aces** : comptés dans `agg_player_survival` à l'export, en totaux de
+  saison seulement, comme tout le détail GRID.
 - **Menu** : sept onglets. Agents, cartes et armes partagent « Méta » ; la liste des
   matchs existe toujours, sans onglet (demande de l'auteur).
 - **Publication** : `.github/stamp_site.py` ajoute la version à chaque adresse de

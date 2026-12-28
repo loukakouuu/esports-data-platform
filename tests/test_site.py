@@ -112,6 +112,20 @@ def test_la_publication_date_chaque_fichier_de_code(tmp_path: Path) -> None:
     assert not [adresse for adresse in adresses if not adresse.endswith(".js?v=abc123")]
 
 
+def test_les_multi_kills_tiennent_dans_les_kills() -> None:
+    """Une manche ne se compte qu'une fois, et ses kills sont dans le total du joueur."""
+    table = (PUBLIC / "agg_player_survival.parquet").as_posix()
+    aces, faux = duckdb.sql(f"""
+        SELECT sum(aces), count(*) FILTER (
+            WHERE 3 * triple_kills + 4 * quadra_kills + 5 * aces > kills
+                OR triple_kills + quadra_kills + aces > rounds_played
+                OR last_standing_won > last_standing OR last_standing > rounds_survived)
+        FROM '{table}'
+    """).fetchall()[0]
+    assert aces > 0
+    assert faux == 0
+
+
 def test_l_export_suit_l_entrepot(entrepot_peuple: Path, tmp_path: Path) -> None:
     assert _dbt("build", entrepot_peuple, tmp_path).returncode == 0
 

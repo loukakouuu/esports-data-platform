@@ -33,6 +33,7 @@ GRID = "GRID"
 
 NOTES = {
     "acs": "Score de combat moyen par manche",
+    "aces": "Manches à cinq kills ou plus",
     "adr": "Dégâts moyens par manche",
     "agent": "Agent joué",
     "circuit": "open, ou game_changers",
@@ -58,6 +59,7 @@ NOTES = {
     "player_name": "Pseudo affiché",
     "rounds_played": "Manches jouées",
     "rounds_with_hit": "Manches où l'arme a touché au moins une fois",
+    "quadra_kills": "Manches à quatre kills",
     "rating": "Rating du projet : 1,00 pour le joueur moyen de son circuit",
     "region": "Ligue régionale de l'équipe : americas, emea, pacific ou china",
     "season": "Année de début du tournoi",
@@ -66,6 +68,7 @@ NOTES = {
     "source_name": "liquipedia, ou grid pour la ligue chinoise",
     "tier_rank": "Niveau du tournoi : 1 pour l'élite, 5 pour l'amateur",
     "tournament_name": "Compétition",
+    "triple_kills": "Manches à trois kills",
     "weapon": "Arme ou compétence",
     "winning_role": "Camp vainqueur : atk ou def",
 }
@@ -177,13 +180,16 @@ EXPORTS = (
     Export(
         "agg_player_survival",
         GRID,
-        "La saison d'un joueur chez GRID, ligue chinoise comprise : duels et survie.",
+        "La saison d'un joueur chez GRID, ligue chinoise comprise : duels, 3K à aces, survie.",
         f"""
         SELECT season, player_key, arg_max(player_name, scheduled_at) AS player_name,
             {LAST_TEAM} AS last_team, mode(upper(agent[1]) || agent[2:]) AS main_agent,
             count(DISTINCT joueurs.map_key) AS maps_played, count(*) AS rounds_played,
             sum(kills) AS kills, sum(deaths) AS deaths,
             count(*) FILTER (WHERE first_kill) AS first_kills,
+            count(*) FILTER (WHERE kills = 3) AS triple_kills,
+            count(*) FILTER (WHERE kills = 4) AS quadra_kills,
+            count(*) FILTER (WHERE kills >= 5) AS aces,
             count(*) FILTER (WHERE survived) AS rounds_survived,
             count(*) FILTER (WHERE last_standing) AS last_standing,
             count(*) FILTER (WHERE last_standing AND won_round) AS last_standing_won

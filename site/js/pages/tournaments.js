@@ -110,7 +110,11 @@ function drawBracket(phase) {
     h("div", { class: "sides" }, phase.sides.map((side, level) => h("div", {}, names[level] ? h("h4", {}, names[level]) : null,
       h("div", { class: "rounds-of" }, side.map((round, index) => column(title(side, index, level), round)), level === 0 && phase.third ? column(t("Troisième place"), [phase.third], "apart") : null)))),
     phase.final ? column(t("Grande finale"), [phase.final], "grand") : null)));
-  // Survoler une équipe suit son parcours dans le tableau.
+  return follow(box);
+}
+
+// Survoler une équipe suit son parcours.
+function follow(box) {
   const light = (event) => {
     const team = event.target.closest?.("[data-team]")?.dataset.team;
     box.classList.toggle("follow", Boolean(team));
@@ -121,6 +125,16 @@ function drawBracket(phase) {
   return box;
 }
 
+// La phase suisse, tour par tour, puis qui passe et qui sort.
+function drawSwiss(phase) {
+  const pool = (label, kind, content) => h("div", { class: `pool ${kind}` }, h("small", {}, label), content);
+  const outcome = (label, kind, lines) => pool(label, kind, h("ul", {}, lines.map((line) => h("li", { "data-team": line.team }, crest(line.team, 24), h("a", { href: to("equipe", line.team), title: line.team }, known.get(line.team)?.short_name ?? line.team), h("b", {}, `${line.won}-${line.lost}`)))));
+  return follow(h("div", { class: "bracket", tabindex: "0", role: "region", "aria-label": phase.title }, h("div", { class: "swiss" },
+    phase.rounds.map((pools, index) => h("div", { class: "col" }, h("h4", {}, t`Tour ${index + 1}`), pools.map(({ record, matches }) => pool(t`Bilan ${record}`, "", h("div", { class: "ties" }, matches.map(tie)))))),
+    h("div", { class: "col" }, h("h4", {}, t("Issue")), outcome(t("Qualifiées"), "through", phase.through), outcome(t("Éliminées"), "out", phase.out)))));
+}
+const DRAW = { bracket: drawBracket, swiss: drawSwiss, groups: (phase) => drawGroups(phase) };
+
 const signed = (value) => h("span", { class: value > 0 ? "win" : value < 0 ? "loss" : "muted" }, value > 0 ? `+${value}` : String(value));
 const drawGroups = (phase) => h("div", { class: "tiles", style: "--min:440px" }, phase.tables.map((table) => h("div", { class: "card group" }, table.name ? h("h3", {}, table.name) : null,
   h("table", {}, h("thead", {}, h("tr", {}, ["", t("Équipe"), t("V-D"), t("Cartes"), "+/-"].map((label, index) => h("th", { scope: "col", class: index > 1 ? "num" : null }, label)))),
@@ -129,7 +143,7 @@ const drawGroups = (phase) => h("div", { class: "tiles", style: "--min:440px" },
 const onlyScores = (matches) => matches[0].page_title.startsWith("GRID") ? h("p", { class: "note" }, t("D'après GRID, qui nous donne les scores de la ligue chinoise mais pas ses feuilles de match : ni Rating ni agents ici.")) : null;
 
 const VIEWS = {
-  affiche: [t("Affiche"), async ({ found, name }) => [name === "VCT 2026: China Kickoff" ? h("p", { class: "note" }, t("GRID n'a pas gardé un match du premier tour, FunPlus Phoenix contre TYLOO : il manque au tableau.")) : null, ...[...found].reverse().map((phase) => section(phase.title, null, phase.kind === "bracket" ? drawBracket(phase) : drawGroups(phase)))]],
+  affiche: [t("Affiche"), async ({ found, name }) => [name === "VCT 2026: China Kickoff" ? h("p", { class: "note" }, t("GRID n'a pas gardé un match du premier tour, FunPlus Phoenix contre TYLOO : il manque au tableau.")) : null, ...found.map((phase) => section(phase.title, null, DRAW[phase.kind](phase)))]],
   equipes: [t("Équipes"), async ({ name, winners, teams, matches }) => {
     const rows = await records(`SELECT team, player, arg_max(player_name, played_at) AS nom, mode(agent) AS agent, ${roleSql()} AS role, count(*) AS cartes, round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating
       FROM fct_player_map WHERE ${where({ competition: name, fiche: true })} AND team IS NOT NULL GROUP BY 1, 2 ORDER BY cartes DESC, rating DESC`);

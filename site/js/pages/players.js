@@ -8,10 +8,11 @@ import { quote } from "../parameters.js";
 import { asked, lexicon, SHEETS } from "../lexicon.js";
 import { images, keepUrl, params, setParams, to, where } from "../state.js";
 import { find } from "../words.js";
-import { isPlayer, METRICS, playersSql, RATES } from "../stats.js";
+import { isPlayer, METRICS, playersSql, RATES, roleSql } from "../stats.js";
 import { agentColor, agentIcon, crest, dataTable, day, empty, filterBar, listPage, meter, metricText, named, nothing, picture, playerLink, rating, records, section, splash, teamColor, teamLink } from "../ui.js";
 
 export async function playerList(page) {
+  if (params.vue === "multi") return multiKills(page);
   const render = async () => {
     const [key, way] = (params.tri ?? "rating").split("-");
     const sort = { key: key in METRICS || key === "manches" ? key : "rating", desc: way !== "asc" };
@@ -37,30 +38,66 @@ export async function playerList(page) {
         document.querySelector("#page [aria-live]").replaceChildren(...[await render()].flat().filter(Boolean));
       } })];
   };
-  await listPage(page, { title: t("Joueurs"), intro: t("Rating : 1,00 est le joueur moyen du circuit. C'est un calcul de ce projet, à partir des kills, morts, dégâts, KAST et duels d'ouverture ; il ne reprend pas celui de vlr.gg."), filters: { search: t("Pseudo, équipe, agent, carte"), main: ["competition", "role"], extra: ["equipe", "agent", "carte", "manches"] }, render });
+  await listPage(page, { tabs: playerTabs("rating"), title: t("Joueurs"), intro: t("Rating : 1,00 est le joueur moyen du circuit. C'est un calcul de ce projet, à partir des kills, morts, dégâts, KAST et duels d'ouverture ; il ne reprend pas celui de vlr.gg."), filters: { search: t("Pseudo, équipe, agent, carte"), main: ["competition", "role"], extra: ["equipe", "agent", "carte", "manches"] }, render });
+}
+
+// Ce que GRID compte et que Liquipedia n'a pas, en totaux de saison.
+const COUNTS = {
+  kd: { label: "K/D", title: t("Kills par mort"), digits: 2 },
+  kpr: { label: t("Kills / manche"), digits: 2 },
+  fk: { label: t("PK/100"), title: t("Premiers kills pour 100 manches") },
+  triples: { label: "3K", title: t("Manches à trois kills") },
+  quadras: { label: "4K", title: t("Manches à quatre kills") },
+  aces: { label: t("Aces"), title: t("Manches à cinq kills ou plus") },
+  survie: { label: t("Survie"), title: t("Manches finies en vie"), unit: t(" %") },
+  seul: { label: t("Dernier en vie"), title: t("Manches finies en étant le seul de son équipe encore en vie") },
+  gagnees: { label: t("dont gagnées"), title: t("Manches gagnées en étant le seul survivant de l'équipe") },
+};
+// GRID et Liquipedia n'ont pas d'identifiant commun : on ne rapproche qu'un pseudo sans homonyme.
+const totals = () => `SELECT saison.*, fiches.player, fiches.role FROM (SELECT *, round(kills / nullif(deaths, 0), 2) AS kd, round(kills / rounds_played, 2) AS kpr,
+    round(100 * first_kills / rounds_played, 1) AS fk, triple_kills AS triples, quadra_kills AS quadras, round(100 * rounds_survived / rounds_played, 1) AS survie,
+    last_standing AS seul, last_standing_won AS gagnees, count(*) OVER (PARTITION BY lower(player_name)) AS homonymes FROM agg_player_survival) AS saison
+  LEFT JOIN (SELECT lower(player_name) AS pseudo, any_value(player) AS player, ${roleSql()} AS role FROM fct_player_map WHERE player_name IS NOT NULL GROUP BY 1 HAVING count(DISTINCT player) = 1) AS fiches
+    ON homonymes = 1 AND pseudo = lower(player_name)`;
+
+async function seasonTable({ zone, team, sort, onSort }) {
+  const names = params.recherche ? find(params.recherche, (await lexicon()).filter((entry) => entry.kind === "grid" || entry.kind === "equipe")).map((hit) => quote(hit.entry.value)) : null;
+  const least = params.manches !== undefined && params.manches !== "" ? Number(params.manches) || 0 : "0.25 * (SELECT max(rounds_played) FROM agg_player_survival)";
+  const rows = await records(`SELECT * FROM (${totals()}) WHERE ${zone ? `last_team IN (SELECT team FROM dim_team WHERE region = ${quote(zone)})` : "TRUE"}
+    AND ${names ? `(player_name IN (${names.join(", ") || "''"}) OR last_team IN (${names.join(", ") || "''"}))` : `rounds_played >= ${least}`}
+    ${team ? `AND last_team = ${quote(team)}` : ""} ORDER BY ${sort.key} ${sort.desc ? "DESC" : "ASC"} NULLS LAST, aces DESC, quadras DESC, triples DESC, player_name LIMIT 200`);
+  if (!rows.length) return null;
+  return dataTable(rows, [
+    { label: "", num: true, cell: (_, index) => h("span", { class: "muted" }, String(index + 1)) },
+    { label: t("Joueur"), cell: (row) => row.player ? playerLink(row.player, row.player_name, row.main_agent, 34, row.role) : h("a", { class: "who", href: to("armes", null, { recherche: row.player_name }) }, agentIcon(row.main_agent, 34), named(row.player_name, images.agents[row.main_agent]?.role)) },
+    { label: t("Équipe"), cell: (row) => h("span", { class: "who" }, crest(row.last_team, 28), h("span", {}, row.last_team)) },
+    { key: "rounds_played", label: t("Manches"), num: true },
+    ...Object.entries(COUNTS).map(([key, metric]) => ({ key, label: metric.label, title: metric.title, num: true, cell: (row) => metricText(key, row[key], metric) })),
+  ], { sort, onSort });
 }
 
 // La ligue chinoise n'a pas de feuille de match ici ; GRID en donne les totaux.
 export async function chineseSeason(team = params.equipe) {
   if ((params.region !== "china" && !team) || params.competition || params.carte) return null;
-  const names = params.recherche ? find(params.recherche, (await lexicon()).filter((entry) => entry.kind === "grid" || entry.kind === "equipe")).map((hit) => quote(hit.entry.value)) : null;
-  const rows = await records(`SELECT player_name, last_team, main_agent, maps_played, rounds_played, round(kills / nullif(deaths, 0), 2) AS kd, round(kills / rounds_played, 2) AS kpr,
-    round(100 * first_kills / rounds_played, 1) AS fk, round(100 * rounds_survived / rounds_played, 1) AS survie, last_standing_won AS seul
-    FROM agg_player_survival WHERE last_team IN (SELECT team FROM dim_team WHERE region = 'china') AND ${names ? `(player_name IN (${names.join(", ") || "''"}) OR last_team IN (${names.join(", ") || "''"}))` : "rounds_played >= 0.25 * (SELECT max(rounds_played) FROM agg_player_survival)"}
-    ${team ? `AND last_team = ${quote(team)}` : ""} ORDER BY kd DESC, player_name`);
-  if (!rows.length) return null;
-  return h("section", { class: "stack" }, h("div", {}, h("h2", {}, t("La saison entière, ligue chinoise comprise")), h("p", { class: "muted small", style: "margin-top:6px" }, t("D'après GRID, qui ne publie ni ADR ni KAST : pas de Rating possible."))),
-    dataTable(rows, [
-      { label: "", num: true, cell: (_, index) => h("span", { class: "muted" }, String(index + 1)) },
-      { label: t("Joueur"), cell: (row) => h("a", { class: "who", href: to("armes", null, { recherche: row.player_name }) }, agentIcon(row.main_agent, 34), named(row.player_name, images.agents[row.main_agent]?.role)) },
-      { label: t("Équipe"), cell: (row) => h("span", { class: "who" }, crest(row.last_team, 28), h("span", {}, row.last_team)) },
-      { key: "maps_played", label: t("Cartes"), num: true }, { key: "rounds_played", label: t("Manches"), num: true }, { key: "kd", label: "K/D", num: true }, { key: "kpr", label: t("Kills / manche"), num: true }, { key: "fk", label: t("PK/100"), num: true, title: t("Premiers kills pour 100 manches") },
-      { label: t("Survie"), num: true, title: t("Manches finies en vie"), cell: (row) => t`${format(row.survie)} %` }, { key: "seul", label: t("Dernier debout"), num: true, title: t("Manches gagnées en étant le seul survivant de l'équipe") },
-    ]));
+  const table = await seasonTable({ zone: "china", team, sort: { key: "kd", desc: true } });
+  return table && h("section", { class: "stack" }, h("div", {}, h("h2", {}, t("La saison entière, ligue chinoise comprise")), h("p", { class: "muted small", style: "margin-top:6px" }, t("D'après GRID, qui ne publie ni ADR ni KAST : pas de Rating possible."))), table);
 }
 
+async function multiKills(page) {
+  const render = async (update) => {
+    if (params.region === "gc") return empty(t("GRID ne couvre pas le Game Changers Championship."));
+    const [key, way] = (params.tri ?? "aces").split("-");
+    const sort = { key: Object.hasOwn(COUNTS, key) || key === "rounds_played" ? key : "aces", desc: way !== "asc" };
+    return await seasonTable({ zone: params.region, team: params.equipe, sort, onSort: (name) => { setParams({ ...params, tri: sort.key === name && sort.desc ? `${name}-asc` : name }); keepUrl(); return update(); } }) ?? nothing();
+  };
+  await listPage(page, { tabs: playerTabs("multi"), title: t("Joueurs"), intro: t("Totaux de la saison, ligue chinoise comprise, d'après GRID. Aucune de nos sources ne donne l'ordre des morts : « dernier en vie » compte les manches finies en étant le seul de son équipe encore debout."), filters: { search: t("Joueur, équipe"), main: ["equipe", "manches"] }, render });
+}
+
+const playerTabs = (current) => h("nav", { class: "tabs", "aria-label": t("Joueurs") }, [["rating", "Rating", {}], ["multi", t("Multi-kills et survie"), { vue: "multi" }]].map(([name, label, extra]) => h("a", { href: to("joueurs", null, extra), "aria-current": name === current ? "page" : null }, label)));
+
+const seasonOf = async (name) => (await records(`SELECT * FROM (${totals()}) WHERE player IS NOT NULL AND lower(player_name) = lower(${quote(name)})`))[0];
+
 async function weaponsOf(name) {
-  // GRID et Liquipedia n'ont pas d'identifiant commun : on ne rapproche qu'un pseudo sans homonyme.
   const scope = `lower(player_name) = lower(${quote(name)})`;
   const [found] = await records(`SELECT count(DISTINCT player_key) AS joueurs FROM agg_player_weapon WHERE ${scope}`);
   const [twins] = await records(`SELECT count(DISTINCT player) AS joueurs FROM fct_player_map WHERE lower(player_name) = lower(${quote(name)})`);
@@ -75,13 +112,14 @@ export async function playerPage(page, id) {
   if (!who?.nom) return page.replaceChildren(h("div", { class: "wrap" }, h("h1", {}, t("Joueur introuvable")), h("a", { href: to("joueurs") }, t("Voir tous les joueurs"))));
   const bar = await filterBar({ main: ["competition"], among: `SELECT series_key FROM fct_player_map WHERE ${isPlayer(id)}` }, () => playerPage(page, id));
   const everyone = playersSql({ limit: 100000, rank: true, least: 0, scope: { fiche: true, circuit: who.circuit } });
-  const [[line], agents, maps, events, last, weapons] = await Promise.all([
+  const [[line], agents, maps, events, last, weapons, season] = await Promise.all([
     records(`SELECT * FROM (${everyone}) WHERE ${isPlayer(id)}`),
     records(`SELECT agent, ${RATES} FROM fct_player_map WHERE ${scope} AND agent IS NOT NULL GROUP BY 1 ORDER BY cartes DESC`),
     records(`SELECT map_name, ${RATES} FROM fct_player_map WHERE ${scope} AND map_name IS NOT NULL GROUP BY 1 ORDER BY cartes DESC`),
     query(`SELECT regexp_replace(replace(tournament_name, 'Esports World Cup', 'EWC'), '^(VCT [0-9]+: |VALORANT )', '') AS competition, round(sum(rating * rounds_played) / sum(rounds_played), 2) AS rating FROM fct_player_map WHERE ${scope} GROUP BY 1 ORDER BY min(played_at)`),
     records(`SELECT series_key, played_at, tournament_name, map_name, agent, won_map, kills, deaths, assists, acs, rating FROM fct_player_map WHERE ${scope} ORDER BY played_at DESC, map_number DESC LIMIT 12`),
     weaponsOf(who.nom),
+    seasonOf(who.nom),
   ]);
   const main = line?.agent;
   const team = line?.equipe ?? who.equipe;
@@ -101,6 +139,7 @@ export async function playerPage(page, id) {
     h("div", { class: "duo" },
       section("Agents", null, h("ol", { class: "rank" }, agents.slice(0, 8).map((row) => h("li", {}, h("div", { style: `--accent:${agentColor(row.agent)};grid-template-columns:36px minmax(0,1fr) auto auto` }, agentIcon(row.agent, 36), h("span", {}, h("strong", {}, row.agent), h("small", {}, t`${count(row.cartes, "carte", "cartes")}, ${format(row.victoires)} % gagnées`)), h("span", { class: "small muted" }, `ACS ${format(row.acs)}`), h("span", { class: "v", title: "Rating" }, rating(row.rating))))))),
       section(t("Rating par carte"), null, h("div", { class: "tiles", style: "--min:190px" }, maps.slice(0, 9).map((row) => h("a", { class: "tile map", style: "min-height:140px", href: to("carte", row.map_name) }, splash(row.map_name), h("div", { class: "row between", style: "flex-wrap:nowrap" }, h("h3", {}, row.map_name), h("b", { class: "big", title: "Rating" }, rating(row.rating))), h("span", { class: "small" }, t`${count(row.cartes, "carte", "cartes")}, ${format(row.victoires)} % gagnées, ACS ${format(row.acs)}`)))))),
+    season ? section(t("Multi-kills et survie"), h("span", { class: "muted small" }, t("Totaux de la saison, d'après GRID")), h("div", { class: "stats" }, ["triples", "quadras", "aces", "survie", "seul", "gagnees"].map((name) => h("div", { title: COUNTS[name].title }, h("span", { class: "small muted" }, COUNTS[name].label), h("b", {}, metricText(name, season[name], COUNTS[name])))))) : null,
     weapons.length ? section(t("Armes"), h("span", { class: "muted small" }, t("Kills de la saison, d'après GRID")), h("div", { class: "tiles", style: "--min:190px" }, weapons.map((row) => h("div", { class: "tile weapon" }, picture(images.weapons[row.weapon].icon, { class: "w" }), h("div", { class: "row between" }, h("h3", {}, images.weapons[row.weapon].name), h("b", {}, format(row.kills))))))) : null,
     h("div", { class: "duo" },
       section(t("Rating par tournoi"), null, h("div", { class: "card" }, chart)),

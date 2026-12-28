@@ -10,7 +10,7 @@ import { bind, parametersIn } from "../../site/js/parameters.js";
 import { setContext, setParams, to, where } from "../../site/js/state.js";
 import { ROLES, roleSql } from "../../site/js/stats.js";
 import { decode, encode } from "../../site/js/store.js";
-import { phases, podium, qualified } from "../../site/js/tournament.js";
+import { phases, podium, qualified, swiss } from "../../site/js/tournament.js";
 import { find, fold, typos, understand } from "../../site/js/words.js";
 import { files, read, texts } from "./texts.mjs";
 
@@ -181,4 +181,12 @@ test("la page avertit contre les paris et connaît chaque modèle publié", () =
   const passed = (part) => models.filter((model) => model[`${part}_gain`] > model[`${part}_error`]).map((model) => model.name);
   assert.deepEqual([passed("tuning"), passed("test")], [["rating"], ["region"]]);
   assert.ok(calibration[0].to === 0.55 && calibration[0].observed < 0.5);
+});
+
+test("la phase suisse range chaque tour par bilan, puis dit qui passe", () => {
+  const play = (day, side_1_team, side_2_team, winning_side) => ({ played_at: day, slot: 1, side_1_team, side_2_team, winning_side });
+  const found = swiss([play(5, "A", "B", 2), play(1, "A", "B", 1), play(2, "C", "D", 2), play(3, "A", "D", 2), play(4, "B", "C", 1)]);
+  assert.deepEqual(found.rounds.map((pools) => pools.map((pool) => [pool.record, pool.matches.length])), [[["0-0", 2]], [["1-0", 1], ["0-1", 1]], [["1-1", 1]]]);
+  assert.deepEqual(found.through.map((line) => [line.team, line.won, line.lost]), [["D", 2, 0], ["B", 2, 1]]);
+  assert.deepEqual(found.out.map((line) => [line.team, line.won, line.lost]), [["A", 1, 2], ["C", 0, 2]]);
 });

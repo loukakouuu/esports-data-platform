@@ -110,6 +110,11 @@ Counter-Strike et Dota 2 sont annoncés, sans page derrière.
 - **Tournois** : l'affiche de chaque compétition, poules et tableaux compris,
   reconstruite à partir des seuls matchs. La saison se lit dans l'ordre, les
   rendez-vous internationaux en grand.
+- **Phase suisse** des Masters : chaque tour, les affrontements par bilan, puis les
+  équipes qualifiées et éliminées.
+- **Multi-kills et survie** : 3K, 4K, aces et manches finies « dernier en vie », en
+  totaux de saison d'après GRID. Aucune source ne donne l'ordre des morts : qui
+  meurt le dernier de son équipe ne se mesure donc pas.
 - **Deux langues**, français et anglais. Les noms de colonnes et les descriptions
   de tables du Labo restent en français.
 - **Rôle des joueurs** : celui des agents qu'ils jouent sur plus de la moitié de

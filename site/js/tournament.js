@@ -83,6 +83,32 @@ export function groups(matches) {
   return [...tables.values()].map((table) => [...table.values()].sort((a, b) => b.won - a.won || a.lost - b.lost || (b.mapsWon - b.mapsLost) - (a.mapsWon - a.mapsLost) || a.team.localeCompare(b.team)));
 }
 
+// La phase suisse : à chaque tour, on affronte une équipe au même bilan. Deux
+// victoires qualifient, deux défaites éliminent.
+export function swiss(matches) {
+  const results = new Map();
+  const rounds = [];
+  for (const match of [...matches].sort(byTime)) {
+    const teams = [match.side_1_team, match.side_2_team];
+    const [won, lost] = results.get(teams[0]) ?? [0, 0];
+    const pools = rounds[won + lost] ??= new Map();
+    const key = `${won}-${lost}`;
+    pools.set(key, [...(pools.get(key) ?? []), match]);
+    for (const team of teams) {
+      const [up, down] = results.get(team) ?? [0, 0];
+      const side = winnerOf(match);
+      results.set(team, [up + (side === team), down + (side !== null && side !== team)]);
+    }
+  }
+  const best = (a, b) => b.won - a.won || a.lost - b.lost;
+  const ranking = [...results].map(([team, [won, lost]]) => ({ team, won, lost })).sort(best);
+  return {
+    rounds: rounds.map((pools) => [...pools].sort(([a], [b]) => b.localeCompare(a)).map(([record, ties]) => ({ record, matches: ties }))),
+    through: ranking.filter((line) => line.won >= 2),
+    out: ranking.filter((line) => line.lost >= 2),
+  };
+}
+
 // Les phases du tournoi dans l'ordre où elles se sont jouées.
 export function phases(rows) {
   const codes = new Map();
@@ -100,15 +126,16 @@ export function phases(rows) {
     const letter = /(?:Gr|Group )([A-H]|Alpha|Omega)$/.exec(code)?.[1];
     if (letter) for (const match of matches) pool.letters.set(match.side_1_team, letter);
   }
-  const swiss = /Masters/.test(rows[0]?.tournament_name ?? "");
+  const masters = /Masters/.test(rows[0]?.tournament_name ?? "");
   const brackets = found.filter((phase) => phase.kind === "bracket");
   const NAMES = { "Seeding Bracket": t("Placement"), "Play-Ins": t("Barrages") };
   for (const phase of found) {
     if (phase.kind === "bracket") { phase.title = NAMES[phase.matches[0].phase] ?? (phase === brackets.at(-1) ? t("Tableau final") : brackets.length > 1 && phase === brackets[0] ? t("Barrages") : t("Tableau principal")); continue; }
-    phase.title = swiss ? t("Phase suisse") : t("Poules");
+    if (masters) { Object.assign(phase, { kind: "swiss", title: t("Phase suisse"), ...swiss(phase.matches) }); continue; }
+    phase.title = t("Poules");
     phase.tables = groups(phase.matches).map((table) => ({ name: table.map((row) => phase.letters.get(row.team)).find(Boolean), rows: table }))
       .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
-      .map((table, index) => ({ name: swiss ? null : t`Groupe ${table.name ?? index + 1}`, rows: table.rows }));
+      .map((table, index) => ({ name: t`Groupe ${table.name ?? index + 1}`, rows: table.rows }));
   }
   return found;
 }

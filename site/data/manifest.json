@@ -1031,9 +1031,9 @@
   {
    "name": "agg_player_survival",
    "source": "GRID",
-   "description": "La saison d'un joueur chez GRID, ligue chinoise comprise : duels et survie.",
+   "description": "La saison d'un joueur chez GRID, ligue chinoise comprise : duels, 3K à aces, survie.",
    "file": "agg_player_survival.parquet",
-   "bytes": 12470,
+   "bytes": 14004,
    "rows": 384,
    "columns": [
     {
@@ -1080,6 +1080,21 @@
      "name": "first_kills",
      "type": "BIGINT",
      "note": "Fois où le joueur a fait le premier kill de la manche"
+    },
+    {
+     "name": "triple_kills",
+     "type": "BIGINT",
+     "note": "Manches à trois kills"
+    },
+    {
+     "name": "quadra_kills",
+     "type": "BIGINT",
+     "note": "Manches à quatre kills"
+    },
+    {
+     "name": "aces",
+     "type": "BIGINT",
+     "note": "Manches à cinq kills ou plus"
     },
     {
      "name": "rounds_survived",
