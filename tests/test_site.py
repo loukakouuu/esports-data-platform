@@ -8,8 +8,10 @@ proposée au visiteur s'exécute sur les tables réellement publiées.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -86,6 +88,28 @@ def test_chaque_image_est_la_et_chaque_logo_dit_sa_provenance() -> None:
         assert logo["licence"].startswith(("Public domain", "CC BY", "CC0")), equipe
         assert "NC" not in logo["licence"] and "ND" not in logo["licence"], equipe
         assert logo["author"] and logo["source"].startswith("https://commons."), equipe
+
+
+def test_la_publication_date_chaque_fichier_de_code(tmp_path: Path) -> None:
+    """Un module oublié ferait cohabiter deux versions du site dans un navigateur."""
+    copie = tmp_path / "site"
+    source = PUBLIC.parent
+    shutil.copytree(source / "js", copie / "js")
+    shutil.copy(source / "index.html", copie)
+    outil = PUBLIC.parents[1] / ".github" / "stamp_site.py"
+    subprocess.run([sys.executable, str(outil), str(copie), "abc123"], check=True)
+
+    accueil = (copie / "index.html").read_text(encoding="utf-8")
+    assert 'src="js/app.js?v=abc123"' in accueil and 'href="style.css?v=abc123"' in accueil
+    adresses = [
+        adresse
+        for module in (copie / "js").rglob("*.js")
+        for adresse in re.findall(
+            r'^(?:import|export)\b.*?"(\.[^"]+)"', module.read_text(encoding="utf-8"), re.M
+        )
+    ]
+    assert len(adresses) > 80
+    assert not [adresse for adresse in adresses if not adresse.endswith(".js?v=abc123")]
 
 
 def test_l_export_suit_l_entrepot(entrepot_peuple: Path, tmp_path: Path) -> None:

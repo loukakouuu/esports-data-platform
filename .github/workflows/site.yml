@@ -1,10 +1,10 @@
 name: Site
 
-# Publie site/ tel quel : les tables y sont versionnées, rien n'est construit ici.
+# Publie site/ : les tables y sont versionnées, rien n'est construit ici.
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/site.yml"]
+    paths: ["site/**", ".github/workflows/site.yml", ".github/stamp_site.py"]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +25,10 @@ jobs:
       url: ${{ steps.publication.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+      - name: Dater le code
+        # Pages garde chaque fichier dix minutes : sans version dans l'adresse, un
+        # navigateur mêlerait l'ancien code et les nouvelles tables.
+        run: python3 .github/stamp_site.py site "$GITHUB_SHA"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
