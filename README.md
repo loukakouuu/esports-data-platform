@@ -137,8 +137,9 @@ Counter-Strike et Dota 2 sont annoncés, sans page derrière.
   force, et la qualité mesurée du modèle à côté. Aucun usage pour des paris.
 - **Me comparer** : tes statistiques Valorant face à celles d'un pro, sur l'agent et la
   carte voulus, avec la médiane des pros et ceux dont le profil est le plus proche.
-  Elles se recopient à la main ou s'importent des trente dernières parties classées, par
-  l'[API non officielle de HenrikDev](https://github.com/Henrik-3/unofficial-valorant-api),
+  Elles se recopient à la main ou s'importent des parties classées du
+  compte, 30, 100 ou tout l'historique disponible, à filtrer par année ou par acte. L'import
+  passe par l'[API non officielle de HenrikDev](https://github.com/Henrik-3/unofficial-valorant-api),
   que Riot n'approuve pas : chacun y met sa propre clé, gardée le temps de l'onglet, pour
   son compte ou avec l'accord de son propriétaire. La connexion officielle par Riot n'est
   pas faite : elle demande une clé de production, accordée sur dossier, et un serveur.

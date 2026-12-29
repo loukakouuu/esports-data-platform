@@ -301,7 +301,8 @@ sombre seulement. Ajouter un jeu : `games.js`.
   (CORS ouvert), clé de chaque visiteur en `sessionStorage`, envoyée en en-tête. Aucune clé
   du projet dans le site. Leurs règles : accord du joueur, pas de gros projet d'analyse ;
   ne rien collecter dans l'entrepôt par cette voie. Classées seulement : demandées, puis
-  revérifiées partie par partie (`isRanked`). KAST et premiers duels sont recalculés
+  revérifiées partie par partie (`isRanked`). La profondeur de l'historique n'est pas
+  documentée : la lecture s'arrête à une page sans rien de neuf. KAST et premiers duels sont recalculés
   du fil des kills (échange : trois secondes).
 - **Menu** : huit onglets. Agents, cartes et armes partagent « Méta » ; la liste des
   matchs existe toujours, sans onglet (demande de l'auteur).

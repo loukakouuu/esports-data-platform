@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { gather, lastMatches, riotId, summarize } from "../../site/js/account.js";
+import { gather, periods, readMatches, riotId, summarize } from "../../site/js/account.js";
 import { closest, median, profile } from "../../site/js/compare.js";
 import { toCsv } from "../../site/js/dom.js";
 import { pair, winChance } from "../../site/js/elo.js";
@@ -231,8 +231,9 @@ test("le pro le plus proche se juge sur toutes les statistiques saisies", () => 
 // Une partie inventée, à la forme que décrit la spécification OpenAPI de HenrikDev.
 const who = (id) => ({ puuid: id, name: id, tag: "0", team: id === "moi" || id === "ami" ? "Red" : "Blue" });
 const kill = (round, time, killer, victim, ...assistants) => ({ round, time_in_round_in_ms: time, killer: who(killer), victim: who(victim), assistants: assistants.map(who) });
-const ranked = (agent = "Jett", map = "Haven", queue = "competitive") => ({
-  metadata: { is_completed: true, map: { name: map }, queue: { id: queue, name: "" } },
+let matchId = 0;
+const ranked = (agent = "Jett", map = "Haven", queue = "competitive", started_at = "2026-03-02T20:00:00Z", short = "e10a1") => ({
+  metadata: { match_id: String(matchId += 1), started_at, season: { short }, is_completed: true, map: { name: map }, queue: { id: queue, name: "" } },
   players: [{ puuid: "moi", team_id: "Red", agent: { name: agent }, stats: { score: 1000, kills: 2, deaths: 3, headshots: 1, bodyshots: 3, legshots: 0, damage: { dealt: 500 } } }],
   rounds: [0, 1, 2, 3, 4, 5].map((id) => ({ id, result: id === 5 ? "Surrendered" : "Elimination" })),
   kills: [
@@ -267,10 +268,10 @@ test("seules les parties classées du compte comptent", async () => {
   assert.equal(summarize({ ...ranked(), metadata: { is_completed: true, map: { name: "Haven" } } }, "moi"), null);
   // Même si l'API en glissait une dans sa réponse, elle ne serait pas comptée.
   const urls = [];
-  const { lines } = await lastMatches({ name: "a", tag: "b", key: "c" }, async (url) => {
+  const { lines } = await readMatches({ name: "a", tag: "b", key: "c", limit: 1 }, { fetcher: async (url) => {
     urls.push(url);
     return { ok: true, json: async () => ({ data: url.includes("/account/") ? { puuid: "moi", region: "eu" } : [ranked(), ranked("Jett", "Haven", "deathmatch")] }) };
-  });
+  } });
   assert.equal(lines.length, 1);
   assert.equal(new URL(urls[1]).searchParams.get("mode"), "competitive");
 });
@@ -280,22 +281,60 @@ test("un Riot ID se lit avec ses espaces, et rien d'autre ne passe", () => {
   for (const text of ["", "pseudo", "a#b#c", "#EUW", undefined]) assert.equal(riotId(text), null);
 });
 
-test("l'import garde la clé hors de l'adresse et s'arrête à temps", async () => {
+// Un faux serveur : `answer` donne la page demandée, ou un code de refus.
+const server = (answer, calls = []) => async (url, options) => {
+  calls.push([url, options.headers.Authorization]);
+  if (url.includes("/account/")) return { ok: true, json: async () => ({ data: { puuid: "moi", region: "eu" } }) };
+  const page = answer(Number(new URL(url).searchParams.get("start")) / 10);
+  return typeof page === "number" ? { ok: false, status: page, headers: new Headers({ "RateLimit-Reset": "12" }) } : { ok: true, json: async () => ({ data: page }) };
+};
+const history = (size) => { const all = Array.from({ length: size }, () => ranked()); return (page) => all.slice(10 * page, 10 * page + 10); };
+const asked = { name: "a/b", tag: "x", key: "secret" };
+
+test("l'import lit tout l'historique, ou s'arrête au nombre demandé", async () => {
   const calls = [];
-  const server = (pages) => async (url, options) => {
-    calls.push([url, options.headers.Authorization]);
-    if (url.includes("/account/")) return { ok: true, json: async () => ({ data: { puuid: "moi", region: "eu" } }) };
-    const page = pages[Number(new URL(url).searchParams.get("start")) / 10];
-    return typeof page === "number" ? { ok: false, status: page } : { ok: true, json: async () => ({ data: page }) };
-  };
-  const full = Array(10).fill(ranked());
-  const asked = { name: "a/b", tag: "x", key: "secret" };
-  assert.deepEqual(await lastMatches(asked, server([full, [ranked()]])).then((found) => [found.lines.length, found.partial]), [11, false]);
-  assert.equal(calls.length, 3);
+  const all = await readMatches(asked, { fetcher: server(history(47), calls) });
+  assert.deepEqual([all.lines.length, all.ended], [47, "end"]);
   assert.ok(calls[0][0].endsWith("/v2/account/a%2Fb/x"));
   assert.ok(calls.every(([url, key]) => key === "secret" && !url.includes("secret")));
-  assert.deepEqual(await lastMatches(asked, server([full, 429])).then((found) => [found.lines.length, found.partial]), [10, true]);
-  await assert.rejects(lastMatches(asked, server([401])), { status: 401 });
+  const some = await readMatches({ ...asked, limit: 30 }, { fetcher: server(history(47)) });
+  assert.deepEqual([some.lines.length, some.ended], [30, "limit"]);
+  // Une page incomplète n'est pas la fin ; une partie revenue ne compte qu'une fois.
+  const pages = [history(7)(0), history(10)(0)];
+  pages[1][0] = pages[0][6];
+  assert.equal((await readMatches(asked, { fetcher: server((page) => pages[page] ?? []) })).lines.length, 16);
+  // Un serveur qui ignore `start` ne fait pas tourner la lecture sans fin.
+  const same = history(10)(0);
+  assert.equal((await readMatches(asked, { fetcher: server(() => same) })).lines.length, 10);
+});
+
+test("l'import attend le quota, et garde ce qu'il a lu si la suite manque", async () => {
+  const pages = history(20);
+  let refused = 0;
+  const waits = [];
+  const wait = async (seconds) => { waits.push(seconds); };
+  const patient = await readMatches(asked, { wait, fetcher: server((page) => page === 1 && !refused++ ? 429 : pages(page)) });
+  assert.deepEqual([patient.lines.length, patient.ended, waits], [20, "end", [12]]);
+  const failed = await readMatches(asked, { wait, fetcher: server((page) => page ? 500 : pages(0)) });
+  assert.deepEqual([failed.lines.length, failed.ended], [10, "failed"]);
+  await assert.rejects(readMatches(asked, { fetcher: server(() => 401) }), { status: 401 });
+  // Trois refus de suite : on n'insiste pas.
+  await assert.rejects(readMatches(asked, { wait, fetcher: server(() => 429) }), { status: 429 });
+  const reading = new AbortController();
+  const stopped = await readMatches(asked, { signal: reading.signal, progress: () => reading.abort(), fetcher: server(pages) });
+  assert.deepEqual([stopped.lines.length, stopped.ended], [10, "stopped"]);
+});
+
+test("les parties se rangent par année et par acte", () => {
+  const lines = [["2026-06-02T20:00:00Z", "e10a3"], ["2026-03-02T20:00:00Z", "e10a1"], ["2025-06-02T20:00:00Z", "e9a3"], ["2025-06-03T20:00:00Z", "e9a3"], ["illisible", null]]
+    .map(([at, act]) => summarize(ranked("Jett", "Haven", "competitive", at, act), "moi"));
+  const found = periods(lines);
+  assert.deepEqual(found.filter((period) => period.kind === "year").map((period) => [period.name, period.matches]), [["2026", 2], ["2025", 2]]);
+  assert.deepEqual(found.filter((period) => period.kind === "act").map((period) => [period.name, period.matches]), [["e10a3", 1], ["e10a1", 1], ["e9a3", 2]]);
+  // Chaque choix proposé compte exactement les parties annoncées ; sans choix, toutes comptent.
+  for (const period of found) assert.equal(gather(lines, { period: period.id }).matches, period.matches);
+  assert.equal(gather(lines).matches, 5);
+  assert.equal(gather(lines, { period: "annee-2024" }), null);
 });
 
 // Une clé cherchée dans des données doit rester la même dans les deux langues.

@@ -5,7 +5,6 @@
 
 const ROOT = "https://api.henrikdev.xyz/valorant";
 const PAGE = 10;
-const PAGES = 3;
 // Un kill rend la pareille s'il tombe dans les trois secondes.
 const TRADE = 3000;
 
@@ -27,6 +26,7 @@ export function summarize(match, puuid) {
   if (!isRanked(match) || !me || !rounds.length || match.metadata.is_completed === false) return null;
   const line = { agent: me.agent.name, map: match.metadata.map.name, rounds: rounds.length, kast: 0, first: 0, fallen: 0,
     score: me.stats.score, damage: me.stats.damage.dealt, kills: me.stats.kills, deaths: me.stats.deaths,
+    at: Date.parse(match.metadata.started_at) || null, act: match.metadata.season?.short ?? null,
     head: me.stats.headshots, shots: me.stats.headshots + me.stats.bodyshots + me.stats.legshots };
   for (const { id } of rounds) {
     const kills = match.kills.filter((kill) => kill.round === id).sort((a, b) => a.time_in_round_in_ms - b.time_in_round_in_ms);
@@ -43,9 +43,13 @@ export function summarize(match, puuid) {
   return line;
 }
 
-// Les champs du formulaire, sur les parties de cet agent et de cette carte.
-export function gather(lines, { agent, map } = {}) {
-  const kept = lines.filter((line) => (!agent || line.agent === agent) && (!map || line.map === map));
+const yearOf = (line) => new Date(line.at).getFullYear();
+// `period` : l'identifiant rendu par periods(), ou rien pour tout garder.
+const within = (line, period) => !period || (line.at !== null && (period === `annee-${yearOf(line)}` || period === `acte-${line.act}`));
+
+// Les champs du formulaire, sur les parties de cet agent, de cette carte et de cette période.
+export function gather(lines, { agent, map, period } = {}) {
+  const kept = lines.filter((line) => (!agent || line.agent === agent) && (!map || line.map === map) && within(line, period));
   if (!kept.length) return null;
   const sum = (name) => kept.reduce((total, line) => total + line[name], 0);
   const rounds = sum("rounds");
@@ -56,31 +60,70 @@ export function gather(lines, { agent, map } = {}) {
   } };
 }
 
+// Attendre, sauf si le lecteur arrête.
+const pause = (seconds, signal) => new Promise((resolve, reject) => {
+  const stop = () => { clearTimeout(timer); reject(signal.reason); };
+  const timer = setTimeout(() => { signal?.removeEventListener("abort", stop); resolve(); }, 1000 * seconds);
+  signal?.addEventListener("abort", stop, { once: true });
+});
+
 // L'erreur porte le code de la réponse : à la page de le dire en clair.
-async function get(path, key, fetcher) {
-  // La clé passe par l'en-tête, jamais par l'adresse, que les journaux gardent.
-  const response = await fetcher(ROOT + path, { headers: { Authorization: key }, referrerPolicy: "no-referrer", credentials: "omit" });
-  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
-  return (await response.json()).data;
+async function get(path, { key, fetcher, signal, wait, waiting }) {
+  for (let tries = 0; ; tries += 1) {
+    signal?.throwIfAborted();
+    // La clé passe par l'en-tête, jamais par l'adresse, que les journaux gardent.
+    const response = await fetcher(ROOT + path, { headers: { Authorization: key }, referrerPolicy: "no-referrer", credentials: "omit", signal });
+    if (response.ok) return (await response.json()).data;
+    if (response.status !== 429 || tries === 2) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
+    // Quota de la minute épuisé : l'API dit quand il revient, sinon on attend la minute entière.
+    const seconds = Math.min(65, Math.max(1, Number(response.headers?.get("RateLimit-Reset")) || 60));
+    waiting?.(seconds);
+    await wait(seconds, signal);
+  }
 }
 
-// Les trente dernières parties classées au plus, en quatre requêtes ; la clé gratuite en
-// permet trente par minute. `partial` : une page a manqué, les précédentes restent bonnes.
-export async function lastMatches({ name, tag, key }, fetcher = fetch) {
-  const account = await get(`/v2/account/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`, key, fetcher);
+// Les parties classées, de la plus récente à la plus ancienne, jusqu'à `limit` ou jusqu'au
+// bout de l'historique de l'API. `ended` dit pourquoi la lecture s'arrête : "limit", "end",
+// "stopped" (le lecteur l'a voulu) ou "failed" ; dans tous les cas, ce qui est lu reste bon.
+export async function readMatches({ name, tag, key, limit = Infinity }, { fetcher = fetch, signal, wait = pause, progress, waiting } = {}) {
+  const tools = { key, fetcher, signal, wait, waiting };
+  const account = await get(`/v2/account/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`, tools);
   const lines = [];
-  let partial = false;
-  for (let page = 0; page < PAGES; page += 1) {
+  const seen = new Set();
+  let ended = "limit";
+  for (let start = 0; lines.length < limit; start += PAGE) {
     let found;
     try {
-      found = await get(`/v4/by-puuid/matches/${encodeURIComponent(account.region)}/pc/${encodeURIComponent(account.puuid)}?mode=${RANKED}&size=${PAGE}&start=${page * PAGE}`, key, fetcher);
+      found = await get(`/v4/by-puuid/matches/${encodeURIComponent(account.region)}/pc/${encodeURIComponent(account.puuid)}?mode=${RANKED}&size=${PAGE}&start=${start}`, tools);
     } catch (error) {
-      if (!page) throw error;
-      partial = true;
+      if (!start) throw error;
+      ended = signal?.aborted ? "stopped" : "failed";
       break;
     }
-    lines.push(...found.map((match) => summarize(match, account.puuid)).filter(Boolean));
-    if (found.length < PAGE) break;
+    // Une partie finie pendant la lecture décale les pages : la même peut revenir. Une page
+    // sans rien de neuf est la fin, une page incomplète ne l'est pas forcément.
+    const fresh = found.filter((match) => !seen.has(match.metadata.match_id));
+    if (!fresh.length) { ended = "end"; break; }
+    for (const match of fresh) seen.add(match.metadata.match_id);
+    lines.push(...fresh.map((match) => summarize(match, account.puuid)).filter(Boolean));
+    progress?.(Math.min(lines.length, limit));
   }
-  return { lines, partial };
+  return { lines: lines.slice(0, limit), ended };
+}
+
+// Les années et les actes joués, du plus récent au plus ancien, avec leurs dates extrêmes.
+export function periods(lines) {
+  const found = new Map();
+  for (const line of lines) {
+    if (line.at === null) continue;
+    for (const [id, kind, name] of [[`annee-${yearOf(line)}`, "year", String(yearOf(line))], [`acte-${line.act}`, "act", line.act]]) {
+      if (!name) continue;
+      const period = found.get(id) ?? { id, kind, name, matches: 0, from: line.at, to: line.at };
+      period.matches += 1;
+      period.from = Math.min(period.from, line.at);
+      period.to = Math.max(period.to, line.at);
+      found.set(id, period);
+    }
+  }
+  return [...found.values()].sort((a, b) => b.to - a.to);
 }
