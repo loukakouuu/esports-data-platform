@@ -137,9 +137,11 @@ Counter-Strike et Dota 2 sont annoncés, sans page derrière.
   force, et la qualité mesurée du modèle à côté. Aucun usage pour des paris.
 - **Me comparer** : tes statistiques Valorant face à celles d'un pro, sur l'agent et la
   carte voulus, avec la médiane des pros et ceux dont le profil est le plus proche.
-  Elles se recopient à la main et restent dans le navigateur, hors de l'adresse. La
-  connexion d'un compte Riot n'est pas faite : elle demande une clé de production,
-  accordée sur dossier, et un serveur, que ce site n'a pas.
+  Elles se recopient à la main ou s'importent des trente dernières parties classées, par
+  l'[API non officielle de HenrikDev](https://github.com/Henrik-3/unofficial-valorant-api),
+  que Riot n'approuve pas : chacun y met sa propre clé, gardée le temps de l'onglet, pour
+  son compte ou avec l'accord de son propriétaire. La connexion officielle par Riot n'est
+  pas faite : elle demande une clé de production, accordée sur dossier, et un serveur.
 - **Labo** : six dashboards à copier ou à recomposer, partageables par un lien qui
   les contient en entier ; les tables, avec tri et recherche ; du SQL, son
   graphique et son export CSV. `$annee`, `$competition`, `$equipe`, `$carte`,

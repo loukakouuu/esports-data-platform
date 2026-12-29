@@ -296,6 +296,13 @@ sombre seulement. Ajouter un jeu : `games.js`.
   du joueur, donc un serveur. Tracker Network n'a pas d'API Valorant publique connue.
   Riot interdit de remplacer son classement : comparer statistique par statistique, ne
   jamais donner de niveau ni d'Elo au joueur.
+- **Import d'un compte** (`account.js`, 2026-12-29) : API non officielle de HenrikDev, choix
+  de l'auteur, sa demande à Riot étant restée sans réponse. Appel direct du navigateur
+  (CORS ouvert), clé de chaque visiteur en `sessionStorage`, envoyée en en-tête. Aucune clé
+  du projet dans le site. Leurs règles : accord du joueur, pas de gros projet d'analyse ;
+  ne rien collecter dans l'entrepôt par cette voie. Classées seulement : demandées, puis
+  revérifiées partie par partie (`isRanked`). KAST et premiers duels sont recalculés
+  du fil des kills (échange : trois secondes).
 - **Menu** : huit onglets. Agents, cartes et armes partagent « Méta » ; la liste des
   matchs existe toujours, sans onglet (demande de l'auteur).
 - **Publication** : `.github/stamp_site.py` ajoute la version à chaque adresse de

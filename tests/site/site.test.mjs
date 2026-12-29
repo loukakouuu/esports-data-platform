@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { gather, lastMatches, riotId, summarize } from "../../site/js/account.js";
 import { closest, median, profile } from "../../site/js/compare.js";
 import { toCsv } from "../../site/js/dom.js";
 import { pair, winChance } from "../../site/js/elo.js";
@@ -225,6 +226,76 @@ test("le pro le plus proche se juge sur toutes les statistiques saisies", () => 
   const mixed = [...players.slice(0, 3).map((player) => ({ ...player, adr: 150 })), players[3]];
   assert.deepEqual(closest({ acs: 201, kd: 1, adr: 150 }, mixed).map((player) => player.nom), ["B", "A", "C"]);
   assert.deepEqual(closest({ acs: 202 }, players), []);
+});
+
+// Une partie inventée, à la forme que décrit la spécification OpenAPI de HenrikDev.
+const who = (id) => ({ puuid: id, name: id, tag: "0", team: id === "moi" || id === "ami" ? "Red" : "Blue" });
+const kill = (round, time, killer, victim, ...assistants) => ({ round, time_in_round_in_ms: time, killer: who(killer), victim: who(victim), assistants: assistants.map(who) });
+const ranked = (agent = "Jett", map = "Haven", queue = "competitive") => ({
+  metadata: { is_completed: true, map: { name: map }, queue: { id: queue, name: "" } },
+  players: [{ puuid: "moi", team_id: "Red", agent: { name: agent }, stats: { score: 1000, kills: 2, deaths: 3, headshots: 1, bodyshots: 3, legshots: 0, damage: { dealt: 500 } } }],
+  rounds: [0, 1, 2, 3, 4, 5].map((id) => ({ id, result: id === 5 ? "Surrendered" : "Elimination" })),
+  kills: [
+    kill(0, 9000, "ennemi", "ami"), kill(0, 5000, "moi", "ennemi"),
+    // Vengé en deux secondes, puis mort sans rien : seule la première manche compte.
+    kill(1, 1000, "ennemi", "moi"), kill(1, 3000, "ami", "ennemi"),
+    kill(2, 1000, "ennemi", "moi"), kill(2, 9000, "ami", "ennemi"),
+    // Un tir ami n'est ni une entrée ni un kill utile, et le tireur survit.
+    kill(3, 1000, "moi", "ami"), kill(3, 2000, "autre", "moi"),
+    kill(4, 1000, "ami", "ennemi", "moi"),
+  ],
+});
+
+test("une partie se réduit aux statistiques des pros", () => {
+  const line = summarize(ranked(), "moi");
+  assert.deepEqual([line.rounds, line.kast, line.first, line.fallen], [5, 3, 1, 3]);
+  assert.equal(summarize(ranked(), "absent"), null);
+  assert.equal(summarize({ ...ranked(), metadata: { ...ranked().metadata, is_completed: false } }, "moi"), null);
+  const lines = [line, summarize(ranked("Sova"), "moi")];
+  assert.deepEqual(gather(lines), { matches: 2, values: { acs: "200.0", kd: "0.67", adr: "100.0", kast: "60.0", hs: "25.0", premiers: "2", morts: "6", manches: "10" } });
+  assert.equal(gather(lines, { agent: "Sova" }).matches, 1);
+  assert.equal(gather(lines, { agent: "Sova", map: "Split" }), null);
+  // Ce que l'import écrit, le formulaire sait le lire.
+  assert.deepEqual(profile(gather(lines).values).wrong, []);
+});
+
+test("seules les parties classées du compte comptent", async () => {
+  for (const queue of ["unrated", "swiftplay", "deathmatch", "hurm", "spikerush", "premier", "", undefined]) {
+    const match = ranked("Jett", "Haven", queue ?? null);
+    assert.equal(summarize(match, "moi"), null, String(queue));
+  }
+  assert.equal(summarize({ ...ranked(), metadata: { is_completed: true, map: { name: "Haven" } } }, "moi"), null);
+  // Même si l'API en glissait une dans sa réponse, elle ne serait pas comptée.
+  const urls = [];
+  const { lines } = await lastMatches({ name: "a", tag: "b", key: "c" }, async (url) => {
+    urls.push(url);
+    return { ok: true, json: async () => ({ data: url.includes("/account/") ? { puuid: "moi", region: "eu" } : [ranked(), ranked("Jett", "Haven", "deathmatch")] }) };
+  });
+  assert.equal(lines.length, 1);
+  assert.equal(new URL(urls[1]).searchParams.get("mode"), "competitive");
+});
+
+test("un Riot ID se lit avec ses espaces, et rien d'autre ne passe", () => {
+  assert.deepEqual(riotId(" Mon Pseudo #EUW "), { name: "Mon Pseudo", tag: "EUW" });
+  for (const text of ["", "pseudo", "a#b#c", "#EUW", undefined]) assert.equal(riotId(text), null);
+});
+
+test("l'import garde la clé hors de l'adresse et s'arrête à temps", async () => {
+  const calls = [];
+  const server = (pages) => async (url, options) => {
+    calls.push([url, options.headers.Authorization]);
+    if (url.includes("/account/")) return { ok: true, json: async () => ({ data: { puuid: "moi", region: "eu" } }) };
+    const page = pages[Number(new URL(url).searchParams.get("start")) / 10];
+    return typeof page === "number" ? { ok: false, status: page } : { ok: true, json: async () => ({ data: page }) };
+  };
+  const full = Array(10).fill(ranked());
+  const asked = { name: "a/b", tag: "x", key: "secret" };
+  assert.deepEqual(await lastMatches(asked, server([full, [ranked()]])).then((found) => [found.lines.length, found.partial]), [11, false]);
+  assert.equal(calls.length, 3);
+  assert.ok(calls[0][0].endsWith("/v2/account/a%2Fb/x"));
+  assert.ok(calls.every(([url, key]) => key === "secret" && !url.includes("secret")));
+  assert.deepEqual(await lastMatches(asked, server([full, 429])).then((found) => [found.lines.length, found.partial]), [10, true]);
+  await assert.rejects(lastMatches(asked, server([401])), { status: 401 });
 });
 
 // Une clé cherchée dans des données doit rester la même dans les deux langues.
