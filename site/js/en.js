@@ -609,6 +609,9 @@ export const ENGLISH = {
   "Toutes les parties lues ({0})": "All matches read ({0})",
   "Par année": "By year",
   "Par acte": "By act",
+  "{0}, acte {1}": "{0}, Act {1}",
+  "Épisode {0}, acte {1}": "Episode {0}, Act {1}",
+  " C'est la limite choisie : prends « Tout l'historique disponible » pour remonter plus loin.": " That is the limit you picked: choose “All available history” to go further back.",
   "Chiffres retouchés à la main": "Numbers edited by hand",
   "{0}, {1} manches en {2}": "{0}, {1} rounds in {2}",
 };

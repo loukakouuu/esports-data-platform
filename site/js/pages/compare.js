@@ -3,7 +3,7 @@
 // Ce qui est écrit reste dans localStorage, et n'entre pas dans l'adresse, qui se partage.
 // Seul l'import sort du navigateur : le Riot ID et la clé vont à HenrikDev, à la demande.
 
-import { gather, periods, readMatches, riotId } from "../account.js";
+import { actName, gather, periods, readMatches, riotId } from "../account.js";
 import { ASKED, closest, COMPARED, LOWER, median, profile, usable } from "../compare.js";
 import { count, format, h } from "../dom.js";
 import { locale, t } from "../i18n.js";
@@ -43,8 +43,15 @@ const imported = { lines: null, period: "" };
 
 const MONTH = new Intl.DateTimeFormat(locale, { month: "short", year: "numeric" });
 const ENDED = {
-  limit: "", end: t(" C'est tout ce que l'API garde de ce compte."),
+  limit: t(" C'est la limite choisie : prends « Tout l'historique disponible » pour remonter plus loin."), end: t(" C'est tout ce que l'API garde de ce compte."),
   stopped: t(" Lecture arrêtée."), failed: t(" La suite n'a pas répondu."),
+};
+
+// Le nom d'un acte tel que le jeu l'écrit ; un code inconnu reste tel quel.
+const actLabel = (short) => {
+  const name = actName(short);
+  if (!name) return short.toUpperCase();
+  return name.version ? t`${name.version}, acte ${name.act}` : t`Épisode ${name.season}, acte ${name.act}`;
 };
 
 // Le formulaire d'import. `loaded` est prévenu quand des parties sont lues.
@@ -181,7 +188,7 @@ export async function compare(page) {
     const option = (value, label) => h("option", { value, selected: value === imported.period }, label);
     const group = (kind, label) => {
       const members = found.filter((period) => period.kind === kind);
-      return members.length ? h("optgroup", { label }, members.map((period) => option(period.id, kind === "year" ? `${period.name} (${format(period.matches)})` : `${period.name.toUpperCase()}, ${MONTH.formatRange(period.from, period.to)} (${format(period.matches)})`))) : null;
+      return members.length ? h("optgroup", { label }, members.map((period) => option(period.id, kind === "year" ? `${period.name} (${format(period.matches)})` : `${actLabel(period.name)} · ${MONTH.formatRange(period.from, period.to)} (${format(period.matches)})`))) : null;
     };
     const focused = when.contains(document.activeElement);
     when.replaceChildren(h("label", { class: "field" }, h("span", {}, t("Tes parties de")), h("select", { name: "periode", onchange: (event) => { imported.period = event.target.value; fill(); paint(); } },

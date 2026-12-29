@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { gather, periods, readMatches, riotId, summarize } from "../../site/js/account.js";
+import { actName, gather, periods, readMatches, riotId, summarize } from "../../site/js/account.js";
 import { closest, median, profile } from "../../site/js/compare.js";
 import { toCsv } from "../../site/js/dom.js";
 import { pair, winChance } from "../../site/js/elo.js";
@@ -232,7 +232,7 @@ test("le pro le plus proche se juge sur toutes les statistiques saisies", () => 
 const who = (id) => ({ puuid: id, name: id, tag: "0", team: id === "moi" || id === "ami" ? "Red" : "Blue" });
 const kill = (round, time, killer, victim, ...assistants) => ({ round, time_in_round_in_ms: time, killer: who(killer), victim: who(victim), assistants: assistants.map(who) });
 let matchId = 0;
-const ranked = (agent = "Jett", map = "Haven", queue = "competitive", started_at = "2026-03-02T20:00:00Z", short = "e10a1") => ({
+const ranked = (agent = "Jett", map = "Haven", queue = "competitive", started_at = "2026-03-02T20:00:00Z", short = "e11a1") => ({
   metadata: { match_id: String(matchId += 1), started_at, season: { short }, is_completed: true, map: { name: map }, queue: { id: queue, name: "" } },
   players: [{ puuid: "moi", team_id: "Red", agent: { name: agent }, stats: { score: 1000, kills: 2, deaths: 3, headshots: 1, bodyshots: 3, legshots: 0, damage: { dealt: 500 } } }],
   rounds: [0, 1, 2, 3, 4, 5].map((id) => ({ id, result: id === 5 ? "Surrendered" : "Elimination" })),
@@ -326,15 +326,20 @@ test("l'import attend le quota, et garde ce qu'il a lu si la suite manque", asyn
 });
 
 test("les parties se rangent par année et par acte", () => {
-  const lines = [["2026-06-02T20:00:00Z", "e10a3"], ["2026-03-02T20:00:00Z", "e10a1"], ["2025-06-02T20:00:00Z", "e9a3"], ["2025-06-03T20:00:00Z", "e9a3"], ["illisible", null]]
+  const lines = [["2026-06-02T20:00:00Z", "e11a3"], ["2026-03-02T20:00:00Z", "e11a1"], ["2025-06-02T20:00:00Z", "e10a3"], ["2025-06-03T20:00:00Z", "e10a3"], ["illisible", null]]
     .map(([at, act]) => summarize(ranked("Jett", "Haven", "competitive", at, act), "moi"));
   const found = periods(lines);
   assert.deepEqual(found.filter((period) => period.kind === "year").map((period) => [period.name, period.matches]), [["2026", 2], ["2025", 2]]);
-  assert.deepEqual(found.filter((period) => period.kind === "act").map((period) => [period.name, period.matches]), [["e10a3", 1], ["e10a1", 1], ["e9a3", 2]]);
+  assert.deepEqual(found.filter((period) => period.kind === "act").map((period) => [period.name, period.matches]), [["e11a3", 1], ["e11a1", 1], ["e10a3", 2]]);
   // Chaque choix proposé compte exactement les parties annoncées ; sans choix, toutes comptent.
   for (const period of found) assert.equal(gather(lines, { period: period.id }).matches, period.matches);
   assert.equal(gather(lines).matches, 5);
   assert.equal(gather(lines, { period: "annee-2024" }), null);
+});
+
+test("un acte porte le nom que lui donne le jeu", () => {
+  assert.deepEqual(["e11a6", "E10A1", "e9a3"].map(actName).map(({ version, season, act }) => [version ?? season, act]), [["V26", "VI"], ["V25", "I"], [9, "III"]]);
+  for (const code of ["", null, "e11", "e11a7", "v26a1"]) assert.equal(actName(code), null);
 });
 
 // Une clé cherchée dans des données doit rester la même dans les deux langues.

@@ -111,6 +111,14 @@ export async function readMatches({ name, tag, key, limit = Infinity }, { fetche
   return { lines: lines.slice(0, limit), ended };
 }
 
+// « e11a6 » compte les saisons depuis 2020 ; le jeu, lui, dit V26 depuis la dixième. null : code inconnu.
+export function actName(short) {
+  const found = /^e(\d+)a([1-6])$/i.exec(short ?? "");
+  if (!found) return null;
+  const season = Number(found[1]);
+  return { version: season >= 10 ? `V${season + 15}` : null, season, act: ["I", "II", "III", "IV", "V", "VI"][found[2] - 1] };
+}
+
 // Les années et les actes joués, du plus récent au plus ancien, avec leurs dates extrêmes.
 export function periods(lines) {
   const found = new Map();
