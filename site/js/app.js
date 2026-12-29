@@ -7,6 +7,7 @@ import { explorer } from "./explorer.js";
 import { GAMES, PAGES } from "./games.js";
 import { lang, speak, t } from "./i18n.js";
 import { home, picker } from "./pages/home.js";
+import { compare } from "./pages/compare.js";
 import { matchList, matchPage } from "./pages/matches.js";
 import { mapPage } from "./pages/map.js";
 import { agentList, mapList, weaponList } from "./pages/meta.js";
@@ -27,7 +28,7 @@ const VIEWS = {
   "": () => home(page), matchs: () => matchList(page), match: (id) => matchPage(page, id),
   joueurs: () => playerList(page), joueur: (id) => playerPage(page, id), equipes: () => teamList(page), equipe: (id) => teamPage(page, id),
   tournois: () => tournamentList(page), tournoi: (id) => tournamentPage(page, id), carte: (id) => mapPage(page, id),
-  agents: () => agentList(page), cartes: () => mapList(page), armes: () => weaponList(page), predictions: () => predictions(page),
+  agents: () => agentList(page), cartes: () => mapList(page), armes: () => weaponList(page), predictions: () => predictions(page), comparer: () => compare(page),
   labo: (id) => id === "tables" ? explorer(page, params.table) : id === "sql" ? editor(page, new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined))) : dashboards(page, id),
   partage: (id) => dashboards(page, null, id),
 };

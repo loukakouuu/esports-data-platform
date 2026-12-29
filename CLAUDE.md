@@ -290,7 +290,13 @@ sombre seulement. Ajouter un jeu : `games.js`.
 - **GRID connaît l'EWC 2026 et Pacific Stage 1, mais n'en sert aucun match** à notre
   clé (revérifié le 2026-12-28 par identifiant de tournoi) : scores et feuilles de
   match viennent de Liquipedia, armes et multi-kills manquent.
-- **Menu** : sept onglets. Agents, cartes et armes partagent « Méta » ; la liste des
+- **Me comparer** (`compare.js`, `pages/compare.js`, 2026-12-29) : saisie manuelle, gardée
+  dans localStorage, jamais dans l'adresse. Riot n'accorde pour Valorant que des clés de
+  production, sur prototype ; montrer un compte exige la connexion Riot (RSO) et l'accord
+  du joueur, donc un serveur. Tracker Network n'a pas d'API Valorant publique connue.
+  Riot interdit de remplacer son classement : comparer statistique par statistique, ne
+  jamais donner de niveau ni d'Elo au joueur.
+- **Menu** : huit onglets. Agents, cartes et armes partagent « Méta » ; la liste des
   matchs existe toujours, sans onglet (demande de l'auteur).
 - **Publication** : `.github/stamp_site.py` ajoute la version à chaque adresse de
   code. Sans lui, le cache de Pages (dix minutes) mêle ancien code et tables neuves.

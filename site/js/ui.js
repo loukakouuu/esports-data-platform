@@ -92,6 +92,7 @@ const FILTERS = {
   role: { label: t("Rôle"), first: t("Tous les rôles"), options: async () => [...new Set(Object.values(images.agents).map((agent) => agent.role))].sort().map((name) => [name, t(name)]) },
   carte: { label: t("Carte"), first: t("Toutes les cartes"), options: async () => (await query(`SELECT DISTINCT map_name FROM fct_map WHERE ${where({ competition: null })} AND map_name IS NOT NULL ORDER BY 1`)).rows.map(([value]) => [value, value]) },
   categorie: { label: t("Catégorie"), first: t("Toutes les armes"), options: async () => [...new Set(Object.values(images.weapons).map((weapon) => weapon.category))].sort().map((name) => [name, t(name)]) },
+  joueur: { label: t("Joueur"), first: t("Le meilleur Rating"), written: true, options: async () => (await query(`SELECT player, arg_max(player_name, played_at), arg_max(team, played_at) AS equipe FROM fct_player_map WHERE ${where({ sheet: true, competition: null })} GROUP BY 1 ORDER BY lower(equipe), lower(player)`)).rows },
   manches: { label: t("Manches minimum"), number: true },
 };
 
@@ -107,8 +108,8 @@ export function regionPills(changed) {
   const pills = h("div", { class: "pills", role: "group", "aria-label": t("Région") });
   const paint = () => pills.replaceChildren(...[["", t("Toutes")], ...Object.entries(REGIONS), ["gc", "Game Changers"]].map(([value, label]) =>
     h("button", { type: "button", "aria-pressed": String((params.region ?? "") === value), onclick: async () => {
-      // L'équipe et le tournoi choisis appartenaient à l'ancienne région.
-      await change({ region: value || undefined, equipe: undefined, competition: undefined }, () => { paint(); return changed(); });
+      // L'équipe, le joueur et le tournoi choisis appartenaient à l'ancienne région.
+      await change({ region: value || undefined, equipe: undefined, competition: undefined, joueur: undefined }, () => { paint(); return changed(); });
     } }, label)));
   paint();
   return pills;

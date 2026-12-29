@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { closest, median, profile } from "../../site/js/compare.js";
 import { toCsv } from "../../site/js/dom.js";
 import { pair, winChance } from "../../site/js/elo.js";
 import { COLUMNS, ENGLISH } from "../../site/js/en.js";
@@ -203,6 +204,27 @@ test("chaque poule garde ses propres matchs, dans l'ordre", () => {
   const play = (code, day, side_1_team, side_2_team) => ({ page_title: `Match:ID ${code}`, tournament_name: "VALORANT Champions 2026", played_at: day, side_1_team, side_2_team, side_1_maps: 2, side_2_maps: 0, winning_side: 1 });
   const [pool] = phases([play("CHAMP26GrB 0001", 2, "C", "D"), play("CHAMP26GrA 0002", 3, "B", "A"), play("CHAMP26GrA 0001", 1, "A", "B")]);
   assert.deepEqual(pool.tables.map((table) => [table.name, table.matches.map((match) => match.played_at)]), [["Groupe A", [1, 3]], ["Groupe B", [2]]]);
+});
+
+test("les chiffres recopiés se lisent, une faute de frappe se signale", () => {
+  assert.deepEqual(profile({ acs: "215", kd: "1,08", kast: "72 %", premiers: "30", morts: "", manches: "400" }), { mine: { acs: 215, kd: 1.08, kast: 72, fk: 7.5 }, wrong: [] });
+  assert.deepEqual(profile({ acs: "abc", hs: "120", kd: "-1", premiers: "12", manches: "10" }), { mine: {}, wrong: ["acs", "kd", "hs", "premiers"] });
+  // Sans les manches, un total ne se compare pas ; ce n'est pas une faute.
+  assert.deepEqual(profile({ premiers: "12", morts: "3", manches: "0" }), { mine: {}, wrong: [] });
+  assert.equal(median([3, null, 1, 2, 10]), 2.5);
+  assert.equal(median([null]), null);
+});
+
+test("le pro le plus proche se juge sur toutes les statistiques saisies", () => {
+  const players = [{ nom: "A", acs: 200, kd: 1.4 }, { nom: "B", acs: 210, kd: 1 }, { nom: "C", acs: 260, kd: 1.2 }, { nom: "Chine", acs: 201, kd: 1, adr: null }];
+  // L'ACS seul donnerait A ; le K/D, à son échelle, l'écarte.
+  assert.deepEqual(closest({ acs: 202, kd: 1 }, players.slice(0, 3)).map((player) => player.nom), ["B", "A", "C"]);
+  // Un ADR que ces pros n'ont pas ne compte pas : il ne reste qu'un critère, trop peu.
+  assert.deepEqual(closest({ acs: 202, adr: 140 }, players), []);
+  // Un pro à qui manque un critère que les autres ont ne passe pas devant eux.
+  const mixed = [...players.slice(0, 3).map((player) => ({ ...player, adr: 150 })), players[3]];
+  assert.deepEqual(closest({ acs: 201, kd: 1, adr: 150 }, mixed).map((player) => player.nom), ["B", "A", "C"]);
+  assert.deepEqual(closest({ acs: 202 }, players), []);
 });
 
 // Une clé cherchée dans des données doit rester la même dans les deux langues.

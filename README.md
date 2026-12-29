@@ -135,6 +135,11 @@ Counter-Strike et Dota 2 sont annoncés, sans page derrière.
   kills de marteen au Vandal.
 - **Prédictions** : la probabilité pour deux équipes choisies, le classement de
   force, et la qualité mesurée du modèle à côté. Aucun usage pour des paris.
+- **Me comparer** : tes statistiques Valorant face à celles d'un pro, sur l'agent et la
+  carte voulus, avec la médiane des pros et ceux dont le profil est le plus proche.
+  Elles se recopient à la main et restent dans le navigateur, hors de l'adresse. La
+  connexion d'un compte Riot n'est pas faite : elle demande une clé de production,
+  accordée sur dossier, et un serveur, que ce site n'a pas.
 - **Labo** : six dashboards à copier ou à recomposer, partageables par un lien qui
   les contient en entier ; les tables, avec tri et recherche ; du SQL, son
   graphique et son export CSV. `$annee`, `$competition`, `$equipe`, `$carte`,
