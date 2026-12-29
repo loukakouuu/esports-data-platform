@@ -57,6 +57,7 @@ NOTES = {
     "outcome": "Façon dont la manche s'est finie",
     "picked_by": "Équipe qui a choisi la carte au veto",
     "player": "Titre de la page Liquipedia : l'identité stable du joueur",
+    "players": "Pages Liquipedia des joueurs, séparées par un point-virgule",
     "player_key": "Identité du joueur chez GRID, arbitrée par le projet",
     "player_name": "Pseudo affiché",
     "rounds_played": "Manches jouées",
@@ -78,6 +79,7 @@ NOTES = {
     "tournament_name": "Compétition",
     "triple_kills": "Manches à trois kills",
     "weapon": "Arme ou compétence",
+    "won": "Vrai si l'équipe a gagné la rencontre",
     "winning_role": "Camp vainqueur : atk ou def",
 }
 """Ce qu'un visiteur ne devine pas en lisant le nom de la colonne."""
@@ -104,6 +106,14 @@ JOIN_TEAM = """LEFT JOIN staging.valorant_team AS teams
 """GRID suffixe certains noms d'équipe, et en tire d'autres de leurs partenaires."""
 
 
+SHOWN_SEASON = """(
+    SELECT max(year(start_date)) FROM marts.dim_tournament
+    WHERE tournament_key IN (SELECT tournament_key FROM marts.fct_series)
+)"""
+"""Le site ne montre que la dernière saison jouée. Les précédentes ne servent qu'à la
+prédiction : `fct_lineup` est la seule table à les publier."""
+
+
 def _with_tournament(table: str) -> str:
     """La table, plus le nom et la saison du tournoi : la jointure que tout le monde ferait."""
     return f"""
@@ -114,7 +124,7 @@ def _with_tournament(table: str) -> str:
             faits.* EXCLUDE (discipline)
         FROM marts.{table} AS faits
         LEFT JOIN marts.dim_tournament AS tournois USING (tournament_key)
-        WHERE faits.discipline = 'valorant'
+        WHERE faits.discipline = 'valorant' AND year(tournois.start_date) = {SHOWN_SEASON}
     """
 
 
@@ -178,7 +188,21 @@ EXPORTS = (
         LIQUIPEDIA,
         "La saison d'un joueur : totaux et taux.",
         "SELECT * EXCLUDE (discipline) FROM marts.agg_player_season "
-        "WHERE discipline = 'valorant'",
+        f"WHERE discipline = 'valorant' AND season = {SHOWN_SEASON}",
+    ),
+    Export(
+        "fct_lineup",
+        LIQUIPEDIA,
+        "Les joueurs alignés à chaque rencontre du circuit principal depuis 2024. "
+        "La prédiction s'en sert pour suivre les joueurs d'une équipe à l'autre.",
+        """
+        SELECT year(tournois.start_date) AS season, faits.played_at, faits.team, faits.won,
+            faits.players, faits.side, faits.series_key
+        FROM marts.fct_lineup AS faits
+        INNER JOIN marts.dim_tournament AS tournois USING (tournament_key)
+        WHERE faits.discipline = 'valorant' AND faits.tier_rank = 1
+            AND tournois.series_name IS DISTINCT FROM 'Game Changers'
+        """,
     ),
     Export(
         "agg_player_weapon",

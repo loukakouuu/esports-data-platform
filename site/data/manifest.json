@@ -4,7 +4,7 @@
   "dota2": 5697,
   "valorant": 8103
  },
- "exported_at": "2026-12-28",
+ "exported_at": "2026-12-29",
  "last_match": "2026-11-01",
  "complete": false,
  "tables": [
@@ -223,8 +223,8 @@
    "source": "Liquipedia",
    "description": "Une rencontre par ligne : équipes, score en cartes, vainqueur.",
    "file": "fct_series.parquet",
-   "bytes": 17494,
-   "rows": 740,
+   "bytes": 17254,
+   "rows": 737,
    "columns": [
     {
      "name": "tournament_name",
@@ -323,8 +323,8 @@
    "source": "Liquipedia",
    "description": "Une carte jouée par ligne : score, camps, veto, statistiques d'équipe. Ligue chinoise sans durée ni statistiques d'équipe.",
    "file": "fct_map.parquet",
-   "bytes": 51197,
-   "rows": 1900,
+   "bytes": 51033,
+   "rows": 1892,
    "columns": [
     {
      "name": "tournament_name",
@@ -533,8 +533,8 @@
    "source": "Liquipedia",
    "description": "La feuille d'un joueur sur une carte. Ligue chinoise sans KAST, dégâts ni duels d'ouverture, et donc au Rating estimé.",
    "file": "fct_player_map.parquet",
-   "bytes": 435042,
-   "rows": 19000,
+   "bytes": 431856,
+   "rows": 18920,
    "columns": [
     {
      "name": "tournament_name",
@@ -718,8 +718,8 @@
    "source": "Liquipedia",
    "description": "Une manche par ligne : score avant, issue, premier kill, clutch.",
    "file": "fct_round.parquet",
-   "bytes": 176494,
-   "rows": 31445,
+   "bytes": 175832,
+   "rows": 31277,
    "columns": [
     {
      "name": "tournament_name",
@@ -838,8 +838,8 @@
    "source": "Liquipedia",
    "description": "Le veto, une étape par ligne : interdiction, choix, carte décisive.",
    "file": "fct_veto.parquet",
-   "bytes": 30294,
-   "rows": 5170,
+   "bytes": 30136,
+   "rows": 5149,
    "columns": [
     {
      "name": "tournament_name",
@@ -913,8 +913,8 @@
    "source": "Liquipedia",
    "description": "La saison d'un joueur : totaux et taux.",
    "file": "agg_player_season.parquet",
-   "bytes": 44916,
-   "rows": 465,
+   "bytes": 43080,
+   "rows": 440,
    "columns": [
     {
      "name": "season",
@@ -1045,6 +1045,51 @@
      "name": "clutch_rate",
      "type": "DOUBLE",
      "note": null
+    }
+   ]
+  },
+  {
+   "name": "fct_lineup",
+   "source": "Liquipedia",
+   "description": "Les joueurs alignés à chaque rencontre du circuit principal depuis 2024. La prédiction s'en sert pour suivre les joueurs d'une équipe à l'autre.",
+   "file": "fct_lineup.parquet",
+   "bytes": 30047,
+   "rows": 3456,
+   "columns": [
+    {
+     "name": "season",
+     "type": "BIGINT",
+     "note": "Année de début du tournoi"
+    },
+    {
+     "name": "played_at",
+     "type": "TIMESTAMP",
+     "note": null
+    },
+    {
+     "name": "team",
+     "type": "VARCHAR",
+     "note": null
+    },
+    {
+     "name": "won",
+     "type": "BOOLEAN",
+     "note": "Vrai si l'équipe a gagné la rencontre"
+    },
+    {
+     "name": "players",
+     "type": "VARCHAR",
+     "note": "Pages Liquipedia des joueurs, séparées par un point-virgule"
+    },
+    {
+     "name": "side",
+     "type": "INTEGER",
+     "note": "Camp 1 ou 2 de la feuille de match ; attaque ou défense chez GRID"
+    },
+    {
+     "name": "series_key",
+     "type": "VARCHAR",
+     "note": "Identifiant d'une rencontre (Bo1, Bo3 ou Bo5)"
     }
    ]
   },

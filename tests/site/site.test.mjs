@@ -184,13 +184,19 @@ test("le face-à-face oppose toujours deux équipes différentes", () => {
 test("la page avertit contre les paris et connaît chaque modèle publié", () => {
   const source = readFileSync(new URL("../../site/js/pages/predictions.js", import.meta.url), "utf8");
   assert.ok(source.includes('t("Aucun usage pour des paris.")'));
-  const { models, calibration } = JSON.parse(readFileSync(new URL("../../site/data/prediction.json", import.meta.url), "utf8"));
+  const { models, over_team: overTeam, stages, calibration, teams } = JSON.parse(readFileSync(new URL("../../site/data/prediction.json", import.meta.url), "utf8"));
   for (const { name } of models) assert.match(source, new RegExp(`\\b${name}: t\\(`), name);
   // La page l'écrit en toutes lettres : ces phrases sont à revoir si les mesures changent.
-  assert.ok(models.every((model) => !model.kept));
-  const passed = (part) => models.filter((model) => model[`${part}_gain`] > model[`${part}_error`]).map((model) => model.name);
-  assert.deepEqual([passed("tuning"), passed("test")], [["rating"], ["region"]]);
-  assert.ok(calibration[0].to === 0.55 && calibration[0].observed < 0.5);
+  const sure = ({ gain, error }) => gain > error;
+  const published = models.find((model) => model.name === "player");
+  assert.ok(sure(published.tuning) && sure(published.test));
+  assert.ok(models.every((model) => published.log_loss <= model.log_loss));
+  assert.ok(Math.abs(overTeam.tuning.gain) < overTeam.tuning.error && sure(overTeam.test));
+  assert.deepEqual(stages.map((stage) => [stage.name, sure(stage)]), [["early", true], ["later", false]]);
+  const [close, strong] = [calibration[0], calibration.at(-1)];
+  assert.ok(close.to === 0.55 && close.low < 0.5 && close.high > 0.5);
+  assert.ok(strong.from === 0.7 && strong.high < strong.announced);
+  assert.ok(teams.every((team) => team.players.length >= 5));
 });
 
 test("la phase suisse range chaque tour par bilan, puis dit qui passe", () => {

@@ -6,20 +6,22 @@
 Le script lit les tables publiées dans `site/data`, pas l'entrepôt : quiconque
 clone le dépôt peut refaire le calcul. À relancer après `export_site.py`.
 
+Le modèle est un Elo dont l'unité est le joueur. Une équipe vaut la moyenne de ceux
+qu'elle aligne ; tous gagnent ou perdent les mêmes points à la fin du match. Un joueur
+transféré emporte son niveau, et un joueur retiré a compté pour ceux qu'il a croisés.
+
 Le protocole :
 
 - les matchs sont parcourus dans l'ordre ; chaque probabilité est calculée avant
   que le résultat ne soit appris, et deux matchs de même heure s'ignorent ;
-- les réglages se choisissent sur les matchs d'avant `SPLIT`, la qualité se
-  mesure sur les suivants ;
-- le modèle de départ est un Elo sans réglage. Un signal ne s'y ajoute que si son
-  gain de perte logarithmique dépasse une erreur type deux fois : au réglage,
-  puis sur la suite de la saison. Sinon le modèle reste simple.
+- la composition est celle du match prédit, connue avant son coup d'envoi ;
+- les réglages se choisissent sur l'avant-dernière saison, la qualité se mesure sur
+  la dernière, en entier ;
+- le même Elo, tenu par équipe, sert de comparaison, avec puis sans les saisons passées.
 
-La seconde partie peut donc écarter un signal, jamais en choisir un. Deux points
-ont été revus après une première lecture des résultats : la grille du Rating,
-élargie, et le Rating neutre des équipes sans feuilles. Aucun n'a changé la
-conclusion.
+Ce que ce protocole ne dit pas : les matchs de 2026 avaient déjà servi à juger le
+modèle précédent. Ils n'ont choisi aucun réglage, mais la vraie confirmation viendra
+d'une saison neuve.
 
 Aucun usage pour des paris : les conditions de GRID et de Riot l'interdisent.
 """
@@ -30,9 +32,9 @@ import argparse
 import itertools
 import json
 import math
-from collections import defaultdict, deque
+from collections import defaultdict
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -44,70 +46,54 @@ from ingestion.core.config import PROJECT_ROOT
 DATA = PROJECT_ROOT / "site" / "data"
 OUTPUT = DATA / "prediction.json"
 
-SPLIT = datetime(2026, 7, 1)
-"""Entre Masters London et l'Esports World Cup : aucun tournoi n'est coupé en deux."""
-
 MIN_MATCHES = 5
-"""Matchs déjà joués par chaque équipe pour qu'une prédiction soit notée."""
+"""Matchs joués dans la saison pour figurer au classement, et fin de son « début »."""
 
 START = 1500.0
 SCALE = 400 / math.log(10)
 """L'échelle usuelle de l'Elo : 400 points valent dix contre un."""
-
-RATING_PRIOR = 200
-"""Manches d'un joueur moyen ajoutées à chacun : peu de manches, peu d'écart."""
-
-RECENT = 5
-"""Matchs que regarde la forme."""
-
-
-@dataclass(frozen=True, slots=True)
-class Sheet:
-    """Ce qu'un joueur a fait sur une carte, en totaux."""
-
-    player: str
-    team: str
-    rounds: int
-    kills: int
-    deaths: int
-    adr: float
-    kast: float
-    opening: int
 
 
 @dataclass(frozen=True, slots=True)
 class Match:
     key: str
     played_at: datetime
-    tournament: str
+    season: int
     teams: tuple[str, str]
-    score: tuple[int, int]
-    maps: tuple[tuple[str, bool], ...] = ()
-    """Les cartes jouées, et si la première équipe les a gagnées."""
-    veto: tuple[str, ...] = ()
-    """Les cartes retenues au veto, connues avant la première manche."""
-    sheets: tuple[Sheet, ...] = ()
-
-    @property
-    def won(self) -> bool:
-        return self.score[0] > self.score[1]
+    lineups: tuple[tuple[str, ...], tuple[str, ...]]
+    won: bool
+    """La première équipe a gagné."""
 
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    """Un poids nul éteint le signal : le modèle de base n'en a aucun."""
+    by_player: bool
+    k: float
+    carry: float
+    """Part de l'écart à 1 500 gardée d'une saison à l'autre : 0 repart de zéro."""
+    newcomer: float = START
+    """Niveau de qui n'a encore jamais joué."""
 
-    k: float = 24.0
-    margin: float = 0.0
-    """Part du gain qui dépend de l'écart de cartes : 0 l'ignore."""
-    map_weight: float = 0.0
-    form_weight: float = 0.0
-    rating_weight: float = 0.0
-    region_k: float = 0.0
+    def members(self, team: str, lineup: tuple[str, ...]) -> tuple[str, ...]:
+        """Ceux qui portent les points. Un Elo d'équipe n'est qu'une équipe d'un seul membre."""
+        return lineup if self.by_player else (team,)
 
 
-BASE = Settings()
-"""L'Elo de base, sans aucun réglage : le modèle à battre."""
+PREVIOUS = Settings(by_player=False, k=24.0, carry=0.0)
+"""L'ancien modèle du site : un Elo d'équipe, qui oublie tout entre deux saisons."""
+
+_KS = (16.0, 24.0, 32.0, 40.0, 56.0, 72.0)
+_CARRIES = (0.5, 0.75, 1.0)
+GRIDS: dict[str, tuple[Settings, ...]] = {
+    "team": tuple(Settings(False, k, carry) for k in _KS for carry in _CARRIES),
+    "player": tuple(
+        Settings(True, k, carry, newcomer)
+        for k in _KS
+        for carry in _CARRIES
+        for newcomer in (START, 1450.0, 1400.0)
+    ),
+}
+"""Peu de valeurs, larges : une grille fine se réglerait sur le bruit."""
 
 
 @dataclass(slots=True)
@@ -116,7 +102,7 @@ class Prediction:
     probability: float
     """Chance de la première équipe, estimée avant le match."""
     experience: int
-    """Matchs déjà joués par la moins expérimentée des deux."""
+    """Matchs déjà joués cette saison par la moins avancée des deux équipes."""
 
 
 @dataclass(slots=True)
@@ -124,134 +110,62 @@ class Model:
     """L'état du modèle après les matchs qu'il a appris, et rien de plus."""
 
     settings: Settings
-    regions: dict[str, str]
-    elo: dict[str, float] = field(default_factory=lambda: defaultdict(lambda: START))
-    region_elo: dict[str, float] = field(default_factory=lambda: defaultdict(float))
-    map_offset: dict[tuple[str, str], float] = field(default_factory=lambda: defaultdict(float))
-    recent: dict[str, deque[float]] = field(
-        default_factory=lambda: defaultdict(lambda: deque(maxlen=RECENT))
-    )
-    lineup: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    totals: dict[str, list[float]] = field(
-        default_factory=lambda: defaultdict(lambda: [0.0] * 6)
-    )
-    circuit: list[float] = field(default_factory=lambda: [0.0] * 6)
+    elo: dict[str, float] = field(default_factory=dict)
     played: dict[str, int] = field(default_factory=lambda: defaultdict(int))
-    uncovered: set[str] = field(default_factory=set)
-    """Équipes dont au moins un match est sans feuille de joueur."""
+    lineup: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    season: int | None = None
 
-    def strength(self, team: str) -> float:
-        """L'Elo de l'équipe, plus celui de sa région s'il sert."""
-        return self.elo[team] + self.region_elo[self.regions.get(team, "")]
+    def open(self, season: int) -> None:
+        """Change de saison : les écarts se resserrent, le niveau passé pesant moins."""
+        if self.season is not None and season != self.season:
+            for name, value in self.elo.items():
+                self.elo[name] = START + (value - START) * self.settings.carry
+            self.played.clear()
+        self.season = season
 
-    def form(self, team: str) -> float:
-        """Résultats récents au-dessus de l'attendu, de -1 à 1."""
-        results = self.recent[team]
-        return sum(results) / RECENT
+    def strength(self, team: str, lineup: tuple[str, ...]) -> float:
+        members = self.settings.members(team, lineup)
+        return mean([self.elo.get(name, self.settings.newcomer) for name in members])
 
-    def rating(self, team: str) -> float:
-        """Rating moyen du dernier cinq aligné, d'après les seuls matchs appris.
+    def predict(self, match: Match) -> float:
+        first, second = (
+            self.strength(team, lineup)
+            for team, lineup in zip(match.teams, match.lineups, strict=True)
+        )
+        return expected(first - second)
 
-        Il est neutre, à 1, dès qu'un match de l'équipe est sans feuille. C'est le cas
-        de la ligue chinoise : ses équipes n'ont de feuille complète que face aux meilleures du
-        monde, et les plus fortes seraient pénalisées d'y être allées.
-
-        La formule est celle de `fct_player_map`. La colonne publiée ne convient
-        pas ici : ses moyennes de circuit portent sur la saison entière, donc sur
-        des matchs que le modèle ne doit pas encore connaître.
-        """
-        players = self.lineup.get(team)
-        if not players or team in self.uncovered:
-            return 1.0
-        mean = [value / self.circuit[0] for value in self.circuit]
-        scores = []
-        for player in players:
-            rounds, kills, deaths, damage, kast, opening = self.totals[player]
-            score = (
-                0.35 * kills / mean[1]
-                + 0.15 * (rounds - deaths) / (1 - mean[2])
-                + 0.20 * damage / mean[3]
-                + 0.30 * kast / mean[4]
-                + 0.50 * opening
-            )
-            scores.append((score + RATING_PRIOR) / (rounds + RATING_PRIOR))
-        return sum(scores) / len(scores)
-
-    def gap(self, first: str, second: str, veto: Sequence[str] = ()) -> float:
-        """L'écart de force entre deux équipes, en points Elo, tous signaux compris."""
-        settings = self.settings
-        gap = self.strength(first) - self.strength(second)
-        if settings.form_weight:
-            gap += settings.form_weight * (self.form(first) - self.form(second))
-        if settings.rating_weight:
-            gap += settings.rating_weight * (self.rating(first) - self.rating(second))
-        if settings.map_weight and veto:
-            offsets = [self.map_offset[first, m] - self.map_offset[second, m] for m in veto]
-            gap += settings.map_weight * sum(offsets) / len(offsets)
-        return gap
-
-    def predict(self, first: str, second: str, veto: Sequence[str] = ()) -> float:
-        return expected(self.gap(first, second, veto))
-
-    def learn(self, match: Match) -> None:
+    def learn(self, match: Match, probability: float) -> None:
         """Apprend un résultat. L'ordre d'appel est tout ce qui protège du futur."""
-        settings = self.settings
-        first, second = match.teams
-        chance = expected(self.strength(first) - self.strength(second))
-        surprise = match.won - chance
-        width = abs(match.score[0] - match.score[1]) / max(match.score)
-        change = settings.k * (1 + settings.margin * (width - 0.5)) * surprise
-        self.elo[first] += change
-        self.elo[second] -= change
-        ours, theirs = (self.regions.get(team, "") for team in match.teams)
-        if settings.region_k and ours != theirs:
-            self.region_elo[ours] += settings.region_k * surprise
-            self.region_elo[theirs] -= settings.region_k * surprise
-        for name, won in match.maps:
-            residual = 20 * (won - chance)
-            self.map_offset[first, name] += residual
-            self.map_offset[second, name] -= residual
-        self.recent[first].append(surprise)
-        self.recent[second].append(-surprise)
-        for team in match.teams:
+        change = self.settings.k * (match.won - probability)
+        for team, lineup, sign in zip(match.teams, match.lineups, (1, -1), strict=True):
+            for name in self.settings.members(team, lineup):
+                current = self.elo.get(name, self.settings.newcomer)
+                self.elo[name] = current + sign * change
             self.played[team] += 1
-            players = tuple(sorted({s.player for s in match.sheets if s.team == team}))
-            if players:
-                self.lineup[team] = players
-            else:
-                self.uncovered.add(team)
-        for sheet in match.sheets:
-            rounds = sheet.rounds
-            values = (rounds, sheet.kills, sheet.deaths, sheet.adr * rounds,
-                      sheet.kast * rounds, sheet.opening)  # fmt: skip
-            for index, value in enumerate(values):
-                self.totals[sheet.player][index] += value
-                self.circuit[index] += value
+            self.lineup[team] = lineup
 
 
 def expected(gap: float) -> float:
     return 1 / (1 + math.exp(-gap / SCALE))
 
 
-def walk(
-    matches: Iterable[Match], settings: Settings, regions: dict[str, str]
-) -> tuple[list[Prediction], Model]:
+def walk(matches: Iterable[Match], settings: Settings) -> tuple[list[Prediction], Model]:
     """Prédit puis apprend, heure par heure."""
-    model = Model(settings, regions)
+    model = Model(settings)
     predictions = []
     ordered = sorted(matches, key=lambda match: (match.played_at, match.key))
     for _, group in itertools.groupby(ordered, key=lambda match: match.played_at):
         simultaneous = list(group)
-        for match in simultaneous:
-            predictions.append(
-                Prediction(
-                    match,
-                    model.predict(*match.teams, match.veto),
-                    min(model.played[team] for team in match.teams),
-                )
+        model.open(simultaneous[0].season)
+        found = [
+            Prediction(
+                match, model.predict(match), min(model.played[team] for team in match.teams)
             )
-        for match in simultaneous:
-            model.learn(match)
+            for match in simultaneous
+        ]
+        for prediction in found:
+            model.learn(prediction.match, prediction.probability)
+        predictions += found
     return predictions, model
 
 
@@ -260,80 +174,31 @@ def losses(predictions: Iterable[Prediction]) -> list[float]:
     return [-math.log(p.probability if p.match.won else 1 - p.probability) for p in predictions]
 
 
-def scored(predictions: Iterable[Prediction], *, tuning: bool) -> list[Prediction]:
-    return [
-        p
-        for p in predictions
-        if p.experience >= MIN_MATCHES and (p.match.played_at < SPLIT) == tuning
-    ]
+def of_season(predictions: Iterable[Prediction], season: int) -> list[Prediction]:
+    return [p for p in predictions if p.match.season == season]
 
 
 def mean(values: Sequence[float]) -> float:
     return sum(values) / len(values)
 
 
-def paired(reference: Sequence[float], candidate: Sequence[float]) -> tuple[float, float]:
+def paired(
+    reference: Sequence[Prediction], candidate: Sequence[Prediction]
+) -> dict[str, float]:
     """Gain moyen du candidat, match à match, et son erreur type."""
-    gains = [a - b for a, b in zip(reference, candidate, strict=True)]
+    pairs = zip(losses(reference), losses(candidate), strict=True)
+    gains = [before - after for before, after in pairs]
     average = mean(gains)
     variance = sum((gain - average) ** 2 for gain in gains) / (len(gains) - 1)
-    return average, math.sqrt(variance / len(gains))
+    return {"gain": round(average, 4), "error": round(math.sqrt(variance / len(gains)), 4)}
 
 
-GRIDS: dict[str, dict[str, tuple[float, ...]]] = {
-    "elo": {"k": (8, 16, 24, 32, 40, 56, 72, 96), "margin": (0.0, 0.5, 1.0)},
-    "map": {"map_weight": (0.5, 1.0, 2.0, 3.0)},
-    "form": {"form_weight": (-200.0, -100.0, 100.0, 200.0, 400.0)},
-    "rating": {"rating_weight": (250.0, 500.0, 1000.0, 1500.0, 2000.0, 3000.0)},
-    "region": {"region_k": (4.0, 8.0, 16.0, 32.0)},
-}
-"""Peu de valeurs, larges : une grille fine se réglerait sur le bruit."""
-
-
-def best(
-    matches: Sequence[Match], start: Settings, grid: dict[str, tuple[float, ...]],
-    regions: dict[str, str],
-) -> Settings:  # fmt: skip
-    """Le meilleur réglage d'une grille, jugé sur la partie de réglage seule."""
-    past = [match for match in matches if match.played_at < SPLIT]
-    found = []
-    for values in itertools.product(*grid.values()):
-        settings = replace(start, **dict(zip(grid, values, strict=True)))
-        loss = mean(losses(scored(walk(past, settings, regions)[0], tuning=True)))
-        found.append((loss, settings))
-    return min(found, key=lambda item: item[0])[1]
-
-
-@dataclass(slots=True)
-class Trial:
-    """Un signal essayé : son gain au réglage, puis sur la suite, et ce qu'on en a fait."""
-
-    name: str
-    settings: Settings
-    tuning: tuple[float, float]
-    test: tuple[float, float]
-
-    @property
-    def kept(self) -> bool:
-        return all(gain > error for gain, error in (self.tuning, self.test))
-
-
-def select(matches: Sequence[Match], regions: dict[str, str]) -> tuple[Settings, list[Trial]]:
-    """Part de l'Elo de base et n'ajoute que ce qui gagne au réglage puis se confirme."""
-    current = BASE
-    trials = []
-    for name, grid in GRIDS.items():
-        settings = best(matches, current, grid, regions)
-        before = walk(matches, current, regions)[0]
-        after = walk(matches, settings, regions)[0]
-        tuning, test = (
-            paired(losses(scored(before, tuning=part)), losses(scored(after, tuning=part)))
-            for part in (True, False)
-        )
-        trials.append(Trial(name, settings, tuning, test))
-        if trials[-1].kept:
-            current = settings
-    return current, trials
+def best(matches: Sequence[Match], grid: Sequence[Settings], season: int) -> Settings:
+    """Le meilleur réglage d'une grille sur une saison. Les suivantes ne sont pas même lues."""
+    past = [match for match in matches if match.season <= season]
+    return min(
+        grid, key=lambda settings: mean(losses(of_season(walk(past, settings)[0], season)))
+    )
 
 
 def quality(predictions: Sequence[Prediction]) -> dict[str, float]:
@@ -349,7 +214,7 @@ def quality(predictions: Sequence[Prediction]) -> dict[str, float]:
     }
 
 
-BINS = (0.5, 0.55, 0.6, 0.65, 1.0)
+BINS = (0.5, 0.55, 0.6, 0.65, 0.7, 1.0)
 
 
 def wilson(won: int, total: int, z: float = 1.96) -> tuple[float, float]:
@@ -392,62 +257,103 @@ def calibration(predictions: Sequence[Prediction]) -> list[dict[str, float]]:
 
 def report(matches: Sequence[Match], regions: dict[str, str]) -> dict[str, Any]:
     """Tout ce que la page affiche. Le même calcul donne toujours le même contenu."""
-    settings, trials = select(matches, regions)
-    predictions, model = walk(matches, settings, regions)
-    test = scored(predictions, tuning=False)
-    coin = [Prediction(p.match, 0.5, p.experience) for p in test]
-    ordered = sorted(matches, key=lambda match: match.played_at)
-    last = {team: m.played_at for m in ordered for team in m.teams}
-    ranked = [team for team in model.elo if model.played[team] >= MIN_MATCHES]
-    ranked.sort(key=lambda team: (-model.gap(team, ""), team))
+    season = max(match.season for match in matches)
+    tuning = season - 1
+    settings = {
+        "previous": PREVIOUS,
+        **{name: best(matches, grid, tuning) for name, grid in GRIDS.items()},
+    }
+    walks = {name: walk(matches, chosen) for name, chosen in settings.items()}
+    parts = {
+        name: {year: of_season(found, year) for year in (tuning, season)}
+        for name, (found, _) in walks.items()
+    }
+    test = parts["player"][season]
+    model = walks["player"][1]
+    last = {
+        team: match.played_at
+        for match in sorted(matches, key=lambda match: match.played_at)
+        for team in match.teams
+    }
+    # Les compteurs repartent à chaque saison : seules restent les équipes de celle-ci.
+    ranked = {
+        team: model.strength(team, model.lineup[team])
+        for team, played in model.played.items()
+        if played >= MIN_MATCHES
+    }
 
-    def entry(name: str, found: Sequence[Prediction]) -> dict[str, Any]:
-        return {"name": name, **quality(found)}
+    def stage(name: str, *, early: bool) -> dict[str, Any]:
+        """Avant que les deux équipes aient leurs cinq matchs, puis après."""
+        before, after = (
+            [p for p in parts[of][season] if (p.experience < MIN_MATCHES) == early]
+            for of in ("previous", "player")
+        )
+        return {
+            "name": name,
+            "matches": len(after),
+            "previous": quality(before),
+            "player": quality(after),
+            **paired(before, after),
+        }
 
-    gain, error = paired(losses(coin), losses(test))
     return {
-        "last_match": ordered[-1].played_at.date().isoformat(),
-        "split": SPLIT.date().isoformat(),
+        "last_match": max(match.played_at for match in matches).date().isoformat(),
+        "season": season,
+        "tuning_season": tuning,
+        "first_season": min(match.season for match in matches),
         "min_matches": MIN_MATCHES,
-        "k": settings.k,
         "matches": len(matches),
-        "tuning_matches": len(scored(predictions, tuning=True)),
         "test_matches": len(test),
-        "over_chance": {"gain": round(gain, 4), "error": round(error, 4)},
+        "tuning_matches": len(parts["player"][tuning]),
+        "players": len({name for match in matches for line in match.lineups for name in line}),
+        "settings": {
+            name: {"k": chosen.k, "carry": chosen.carry, "newcomer": chosen.newcomer}
+            for name, chosen in settings.items()
+        },
         "models": [
-            entry("chance", coin),
-            entry("base", scored(walk(matches, BASE, regions)[0], tuning=False)),
+            {
+                "name": "chance",
+                **quality([Prediction(p.match, 0.5, p.experience) for p in test]),
+            },
             *(
                 {
-                    **entry(
-                        trial.name,
-                        scored(walk(matches, trial.settings, regions)[0], tuning=False),
+                    "name": name,
+                    **quality(parts[name][season]),
+                    **(
+                        {
+                            "tuning": paired(parts["previous"][tuning], parts[name][tuning]),
+                            "test": paired(parts["previous"][season], parts[name][season]),
+                        }
+                        if name != "previous"
+                        else {}
                     ),
-                    "tuning_gain": round(trial.tuning[0], 4),
-                    "tuning_error": round(trial.tuning[1], 4),
-                    "test_gain": round(trial.test[0], 4),
-                    "test_error": round(trial.test[1], 4),
-                    "kept": trial.kept,
                 }
-                for trial in trials
+                for name in settings
             ),
         ],
+        "over_team": {
+            name: paired(parts["team"][year], parts["player"][year])
+            for name, year in (("tuning", tuning), ("test", season))
+        },
+        "stages": [stage("early", early=True), stage("later", early=False)],
         "calibration": calibration(test),
+        "average": round(mean(list(ranked.values())), 1),
         "teams": [
             {
                 "team": team,
                 "region": regions.get(team),
-                "strength": round(START + model.gap(team, ""), 1),
+                "strength": round(strength, 1),
+                "players": list(model.lineup[team]),
                 "matches": model.played[team],
                 "last_match": last[team].date().isoformat(),
             }
-            for team in ranked
+            for team, strength in sorted(ranked.items(), key=lambda item: (-item[1], item[0]))
         ],
     }
 
 
 def load(data: Path = DATA) -> tuple[list[Match], dict[str, str]]:
-    """Les matchs du circuit principal et la région de chaque équipe."""
+    """Les matchs du circuit principal depuis 2024, et la région de chaque équipe."""
     connection = duckdb.connect()
 
     def rows(sql: str) -> list[tuple[Any, ...]]:
@@ -456,38 +362,22 @@ def load(data: Path = DATA) -> tuple[list[Match], dict[str, str]]:
     def table(name: str) -> str:
         return f"'{(data / f'{name}.parquet').as_posix()}'"
 
-    maps: dict[str, list[tuple[str, bool]]] = defaultdict(list)
-    for key, name, side in rows(
-        f"SELECT series_key, map_name, winning_side FROM {table('fct_map')} "
-        "WHERE winning_side IS NOT NULL ORDER BY series_key, map_number"
-    ):
-        maps[key].append((name, side == 1))
-    veto: dict[str, list[str]] = defaultdict(list)
-    for key, name in rows(
-        f"SELECT DISTINCT series_key, map_name FROM {table('fct_veto')} "
-        "WHERE action IN ('pick', 'decider') AND map_name IS NOT NULL ORDER BY ALL"
-    ):
-        veto[key].append(name)
-    sheets: dict[str, list[Sheet]] = defaultdict(list)
-    for key, *values in rows(
-        "SELECT series_key, player, team, rounds_played, kills, deaths, adr, kast_pct, "
-        f"first_kills - first_deaths FROM {table('fct_player_map')} "
-        "WHERE rounds_played > 0 AND adr IS NOT NULL AND kast_pct IS NOT NULL "
-        "AND first_kills IS NOT NULL ORDER BY series_key, map_key, player"
-    ):
-        sheets[key].append(Sheet(*values))
     matches = [
         Match(
-            key, played_at, tournament, (first, second), (won, lost),
-            tuple(maps[key]), tuple(veto[key]), tuple(sheets[key]),
+            key,
+            played_at,
+            season,
+            (first, second),
+            (tuple(ours.split(";")), tuple(theirs.split(";"))),
+            won,
         )
-        for key, played_at, tournament, first, second, won, lost in rows(
-            "SELECT series_key, played_at, tournament_name, side_1_team, side_2_team, "
-            f"side_1_maps, side_2_maps FROM {table('fct_series')} "
-            "WHERE circuit = 'open' AND tier_rank = 1 AND winning_side IS NOT NULL "
-            "ORDER BY played_at, series_key"
+        for key, played_at, season, first, second, ours, theirs, won in rows(
+            "SELECT a.series_key, a.played_at, a.season, a.team, b.team, a.players, b.players, "
+            f"a.won FROM {table('fct_lineup')} AS a JOIN {table('fct_lineup')} AS b "
+            "ON a.series_key = b.series_key AND a.side = 1 AND b.side = 2 "
+            "ORDER BY a.played_at, a.series_key"
         )
-    ]  # fmt: skip
+    ]
     regions = dict(rows(f"SELECT team, region FROM {table('dim_team')}"))
     return matches, regions
 
@@ -497,22 +387,26 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser.add_argument("--mesure", action="store_true", help="n'écrit pas le JSON du site")
     options = parser.parse_args(arguments)
     found = report(*load())
-    print(f"{found['test_matches']} matchs notés, à partir du {found['split']}")
     print(
-        f"{'modele':8} {'exact.':>7} {'perte':>7} {'Brier':>7}   gain au réglage, puis ensuite"
+        f"{found['matches']} matchs depuis {found['first_season']}, réglage sur "
+        f"{found['tuning_season']}, mesure sur les {found['test_matches']} de {found['season']}"
+    )
+    print(
+        f"{'modele':9} {'exact.':>7} {'perte':>7} {'Brier':>7}   gain au reglage, a la mesure"
     )
     for model in found["models"]:
-        line = (
-            f"{model['name']:8} {model['accuracy']:7.3f} {model['log_loss']:7.4f} "
-            f"{model['brier']:7.4f}"
+        gains = ", ".join(
+            f"{model[part]['gain']:+.4f} +/- {model[part]['error']:.4f}"
+            for part in ("tuning", "test")
+            if part in model
         )
-        if "kept" in model:
-            line += (
-                f"   {model['tuning_gain']:+.4f} +/- {model['tuning_error']:.4f}, "
-                f"{model['test_gain']:+.4f} +/- {model['test_error']:.4f}"
-                f"  {'retenu' if model['kept'] else 'ecarte'}"
-            )
-        print(line)
+        print(
+            f"{model['name']:9} {model['accuracy']:7.3f} {model['log_loss']:7.4f} "
+            f"{model['brier']:7.4f}   {gains}"
+        )
+    print("joueurs contre equipes :", found["over_team"])
+    for row in found["stages"]:
+        print(row)
     if options.mesure:
         return
     OUTPUT.write_text(

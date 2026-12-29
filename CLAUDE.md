@@ -314,12 +314,20 @@ sombre seulement. Ajouter un jeu : `games.js`.
   `analysis/valorant_prediction.py` lit `site/data` et écrit
   `site/data/prediction.json`, hors du manifeste : **le relancer après chaque
   export public**, sinon `test_prediction.py` échoue.
-- **Le modèle publié est l'Elo sans réglage** (K = 24) : 57,4 % des vainqueurs sur
-  265 matchs, perte logarithmique 0,670 contre 0,693. Réglages, carte, forme, Rating
-  et région ont été essayés et écartés : un signal doit gagner plus d'une erreur
-  type avant puis après le 1er juillet 2026. La région n'a réussi que la seconde
-  épreuve : à reprendre sur une saison neuve, pas en relâchant la règle. Les
-  matchs de mesure ont été vus : ils ne peuvent plus départager un nouvel essai.
+- **Le modèle publié est un Elo par joueur** (décision de l'auteur, 2026-12-29), nourri du
+  S-Tier 2024 et 2025 : 59,4 % des vainqueurs sur les 719 matchs de 2026, perte
+  logarithmique 0,669 contre 0,680 pour l'ancien Elo d'équipe. Réglé sur 2025, mesuré sur
+  2026. Le gain vient surtout de l'historique et du début de saison ; l'avantage des
+  joueurs sur les équipes n'est pas prouvé. Les matchs de 2026 ont été vus : un nouvel
+  essai se départage sur 2027. Carte, forme, Rating et région ont été écartés sur 2026
+  seul ; la région est la première piste à reprendre.
+- **Seule la dernière saison sort de l'export**, sauf `fct_lineup`, qui sert à la
+  prédiction depuis 2024. Une équipe disparue n'a donc pas besoin d'être dans la graine
+  `valorant_team`, mais une abréviation nouvelle doit entrer dans `liquipedia_alias`.
+- **Matchs en une carte** (EWC 2025) : Liquipedia affiche les manches dans l'en-tête à la
+  place des cartes. Traduit dans `stg_liquipedia__matches`.
+- **Avant l'été 2024, aucune ligue n'a de page de match** : tout est dans la page du
+  tournoi, comme en Chine. `embedded_matches` les lit, 451 matchs en quelques requêtes.
 - **Recherche** : `words.js` (purs calculs), `lexicon.js` (les noms),
   `conditions.js` (nom vers SQL, rejoué en CI).
 

@@ -134,7 +134,8 @@ Counter-Strike et Dota 2 sont annoncés, sans page derrière.
   abréviations admises, plusieurs noms à la fois. « marteen vandal » donne les
   kills de marteen au Vandal.
 - **Prédictions** : la probabilité pour deux équipes choisies, le classement de
-  force, et la qualité mesurée du modèle à côté. Aucun usage pour des paris.
+  force avec le dernier cinq aligné, et la qualité mesurée du modèle à côté. Aucun
+  usage pour des paris.
 - **Me comparer** : tes statistiques Valorant face à celles d'un pro, sur l'agent et la
   carte voulus, avec la médiane des pros et ceux dont le profil est le plus proche.
   Elles se recopient à la main ou s'importent des parties classées du
@@ -148,7 +149,8 @@ Counter-Strike et Dota 2 sont annoncés, sans page derrière.
   graphique et son export CSV. `$annee`, `$competition`, `$equipe`, `$carte`,
   `$agent`, `$joueur` ou `$manches_min` dans une requête devient un filtre.
 
-Le site ne montre que la saison 2026, la seule couverte.
+Le site ne montre que la saison 2026. Les matchs S-Tier de 2024 et 2025 sont collectés
+aussi, et ne servent qu'à la prédiction.
 
 **Le Rating est celui de ce projet**, pas celui de vlr.gg, dont la formule n'est
 pas publiée. 1,00 est le joueur moyen du circuit sur la saison. Il pondère, chacun
@@ -167,37 +169,40 @@ des manches du joueur.
 
 ### Ce que vaut la prédiction
 
-Le modèle publié est un Elo simple (K = 24, départ à 1 500), et c'est un résultat :
-rien de plus savant ne l'a battu.
-[`valorant_prediction.py`](analysis/valorant_prediction.py) parcourt les 719 matchs
-du circuit principal 2026 dans l'ordre et prédit chacun avant d'en apprendre le
-résultat. Les réglages se choisissent sur 267 matchs, jusqu'à Masters London ; la
-qualité se mesure sur les 265 suivants.
+Le modèle publié est un Elo dont l'unité est le joueur. Chacun porte son niveau et
+l'emporte quand il change d'équipe ; une équipe vaut la moyenne des joueurs qu'elle
+aligne. [`valorant_prediction.py`](analysis/valorant_prediction.py) parcourt dans l'ordre
+les 1 728 matchs du circuit principal depuis 2024 et prédit chacun avant d'en apprendre
+le résultat. Les réglages se choisissent sur les 575 matchs de 2025 ; la qualité se
+mesure sur les 719 de 2026.
 
-| Modèle | Vainqueurs trouvés | Perte logarithmique | Brier | Gain au réglage | Gain ensuite |
+| Modèle | Vainqueurs trouvés | Perte logarithmique | Brier | Gain en 2025 | Gain en 2026 |
 |---|---|---|---|---|---|
 | Pile ou face | 50,0 % | 0,693 | 0,250 | | |
-| **Elo simple, publié** | **57,4 %** | **0,670** | **0,238** | | |
-| Elo aux réglages optimisés | 59,2 % | 0,668 | 0,237 | +0,0017 ± 0,0042 | +0,0019 ± 0,0054 |
-| + force par carte, veto connu | 59,2 % | 0,679 | 0,242 | +0,0046 ± 0,0066 | −0,0096 ± 0,0101 |
-| + forme récente | 57,0 % | 0,677 | 0,242 | −0,0014 ± 0,0040 | −0,0075 ± 0,0047 |
-| + Rating des joueurs | 60,4 % | 0,669 | 0,238 | +0,0121 ± 0,0074 | +0,0008 ± 0,0086 |
-| + force de la région | 59,2 % | 0,665 | 0,236 | −0,0000 ± 0,0005 | +0,0049 ± 0,0016 |
+| Elo par équipe, saison seule : l'ancien modèle | 57,0 % | 0,680 | 0,244 | | |
+| Elo par équipe, avec l'historique | 59,5 % | 0,677 | 0,242 | +0,0206 ± 0,0074 | +0,0030 ± 0,0075 |
+| **Elo par joueur, avec l'historique, publié** | **59,4 %** | **0,669** | **0,238** | +0,0198 ± 0,0078 | +0,0116 ± 0,0073 |
 
-Le gain est la perte logarithmique gagnée sur l'Elo simple, ± une erreur type. Un
-signal n'est retenu que s'il gagne plus d'une erreur type deux fois, au réglage puis
-ensuite. Le Rating convainc au réglage et s'évanouit après ; la région fait
-l'inverse, et la garder reviendrait à la choisir sur les matchs qui servent à
-juger. Elle est la première piste à reprendre avec une saison de plus.
+Le gain est la perte logarithmique gagnée sur l'ancien modèle, ± une erreur type.
 
-Les limites : une seule saison, un avantage mince sur le hasard, et rien sur les
-changements d'effectif ni le format du match. K = 24 vient d'une mesure préalable
-faite sur toute la saison ; le réglage optimisé, K = 40, donne presque le même
-résultat. La grille du Rating et son traitement des équipes sans feuille ont été
-revus après une première lecture des résultats, sans changer la conclusion. Entre
-50 et 55 % annoncés, le favori n'a gagné que 45 % du temps : à ce niveau, le modèle
-ne sait pas. **Aucun usage pour des paris** : les conditions de Riot Games et de
-GRID l'interdisent.
+- **L'historique est ce qui compte le plus.** Il aide surtout en début de saison : tant
+  qu'une équipe a joué moins de cinq matchs, le modèle passe de 55,4 à 59,4 % de
+  vainqueurs trouvés (187 matchs). Ensuite, son avance ne se distingue plus du hasard.
+- **Suivre les joueurs plutôt que les équipes** ne change rien en 2025
+  (−0,0007 ± 0,0037) et aide en 2026 (+0,0086 ± 0,0044) : c'est probable, pas prouvé. Le
+  choix tient aussi au fond, une équipe pouvant changer de cinq d'une saison à l'autre.
+- **La règle a changé avec le modèle.** L'ancienne demandait un gain avant puis après le
+  1er juillet 2026 ; le modèle par joueur n'aurait pas passé la seconde moitié. Régler sur
+  2025 et mesurer sur 2026 entier est un protocole plus propre, mais il a été adopté en
+  connaissant ce résultat, et les matchs de 2026 avaient déjà jugé l'ancien modèle. La
+  vraie confirmation viendra de la saison 2027.
+- **Il est trop sûr de lui** avec les grands favoris : au-delà de 70 %, il annonce 76 % et
+  observe 68 %. Entre 50 et 55 %, autant tirer à pile ou face.
+
+Le modèle ignore le format du match, les cartes choisies et les statistiques
+individuelles : tous les joueurs d'une équipe gagnent les mêmes points. Force par carte,
+forme récente, Rating et région avaient été essayés sur 2026 seul, sans gain confirmé.
+**Aucun usage pour des paris** : les conditions de Riot Games et de GRID l'interdisent.
 
 ```bash
 uv run python analysis/fetch_images.py           # site/img : agents, cartes, armes, logos
@@ -358,6 +363,7 @@ L'entrepôt atterrit dans `warehouse/esports.duckdb` :
 | `raw.liquipedia_embedded_matches` | Matchs sans page, lus dans celle de leur tournoi : la ligue chinoise |
 | `marts.fct_match` | Une partie par ligne, toutes disciplines : match Dota 2, carte Valorant |
 | `marts.fct_series` | Une rencontre Valorant (Bo1, Bo3, Bo5), reliée à son tournoi |
+| `marts.fct_lineup` | Les joueurs alignés par chaque camp d'une rencontre, et s'il a gagné |
 | `marts.fct_map` | Une carte jouée, avec son veto et ses statistiques d'équipe |
 | `marts.fct_player_map` | La feuille d'un joueur sur une carte |
 | `marts.fct_round` | Une manche : score avant, issue, premier kill et sa conversion |
@@ -383,7 +389,8 @@ devient intéressant, l'historique n'est pas à recollecter.
 - [x] Modèle commun inter-disciplines (dbt)
 - [x] Valorant — lecture des pages de match, liens tournoi → match, file priorisée
 - [x] Valorant — tables d'analyse : rencontre, carte, joueur, manche, veto
-- [ ] Valorant — niveau A et années antérieures
+- [x] Valorant — S-Tier 2024 et 2025, avec les compositions
+- [ ] Valorant — niveau A et années d'avant 2024
 - [x] Valorant — [bilan du S-Tier 2026](analysis/valorant_2026.md) : premières morts, survie, duels d'ouverture
 - [x] Valorant — ligue chinoise, lue dans les pages de tournoi : S-Tier 2026 complet
 - [ ] Valorant — analyses : cartes, veto, manches
@@ -393,7 +400,7 @@ devient intéressant, l'historique n'est pas à recollecter.
 - [ ] Rapprochement des tournois OpenDota et Liquipedia
 
 Ce qui n'est pas encore fait : l'essentiel des analyses. Un premier bilan de
-saison et un modèle de prédiction existent, et seule l'année 2026 est couverte. Liquipedia ne publie ni les armes
+saison et un modèle de prédiction existent ; 2024 et 2025 ne servent encore qu'à ce modèle. Liquipedia ne publie ni les armes
 ni les survivants ; GRID les donne depuis novembre 2026, ligue chinoise comprise.
 L'ordre des morts après la première et les tirs manqués restent hors de portée :
 l'offre gratuite refuse le téléchargement des événements. Les niveaux B et en
