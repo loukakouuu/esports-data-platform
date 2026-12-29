@@ -88,6 +88,32 @@ models:
               arguments:
                 values: [1, 2]
                 quote: false
+      - name: side_1_maps
+        description: Des cartes, jamais des manches, même quand la rencontre n'en a qu'une.
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 5
+      - name: side_2_maps
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 5
+
+  - name: fct_lineup
+    description: >
+      Les joueurs alignés par chaque camp d'une rencontre, toutes saisons collectées.
+      Sert à la prédiction, qui suit les joueurs et non les équipes.
+    columns:
+      - name: lineup_key
+        data_tests: [unique, not_null]
+      - name: team
+        data_tests: [not_null]
+      - name: players
+        description: Pages Liquipedia des joueurs, séparées par un point-virgule.
+        data_tests: [not_null]
 
   - name: fct_map
     description: >

@@ -86,6 +86,13 @@ def test_chaque_match_porte_le_titre_que_le_wiki_lui_donne() -> None:
     assert standings_pages(PAGE_LIGUE) == [POULES]
 
 
+def test_une_sous_page_saisie_avec_des_soulignes_se_rattache_a_son_tournoi() -> None:
+    """MediaWiki rend le titre avec des espaces : la clé doit être la même."""
+    saisie = "{{ShowStandings|page=" + POULES.replace(" ", "_") + "}}"
+
+    assert standings_pages(saisie) == [POULES]
+
+
 def test_un_match_ecrit_a_la_main_rend_le_document_d_une_page() -> None:
     document = parse_embedded_match(MATCH)
 
@@ -140,6 +147,11 @@ def test_le_veto_alterne_a_partir_de_l_equipe_qui_commence() -> None:
     ("date", "attendu"),
     [
         ("2026-05-01 17:00 {{Abbr/CST}}", datetime(2026, 5, 1, 9, tzinfo=UTC)),
+        ("March 18, 2024 - 16:00 {{Abbr/CET}}", datetime(2024, 3, 18, 15, tzinfo=UTC)),
+        ("May 1, 2024 - 17:00 {{Abbr/CEST}}", datetime(2024, 5, 1, 15, tzinfo=UTC)),
+        ("April 6, 2024 - 17:00 {{Abbr/KST}}", datetime(2024, 4, 6, 8, tzinfo=UTC)),
+        ("April 6, 2024 - 14:00 {{Abbr/PDT}}", datetime(2024, 4, 6, 21, tzinfo=UTC)),
+        ("February 16, 2024 - 14:00 {{Abbr/PST}}", datetime(2024, 2, 16, 22, tzinfo=UTC)),
         ("May 1, 2026 - 17:00 {{Abbr/UTC}}", datetime(2026, 5, 1, 17, tzinfo=UTC)),
         ("May 1, 2026 - 17:00 {{Abbr/XYZ}}", None),
         ("May 1, 2026", None),

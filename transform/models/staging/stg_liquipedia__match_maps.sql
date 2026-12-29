@@ -19,6 +19,8 @@ unnested as (
         matches.tournament_page,
         matches.side_1_team,
         matches.side_2_team,
+        -- Un match en une carte n'écrit son score que dans l'en-tête de la page.
+        case when matches.map_count = 1 then matches.document -> 'score' end as seul_score,
         unnest(cast(json_extract(matches.document, '$.maps') as json[])) as carte
 
     from matches
@@ -38,8 +40,12 @@ typed as (
 
         cast(carte ->> 'number' as integer) as map_number,
         carte ->> 'map' as map_name,
-        cast(carte -> 'score' ->> 0 as integer) as side_1_rounds,
-        cast(carte -> 'score' ->> 1 as integer) as side_2_rounds,
+        coalesce(
+            cast(carte -> 'score' ->> 0 as integer), cast(seul_score ->> 0 as integer)
+        ) as side_1_rounds,
+        coalesce(
+            cast(carte -> 'score' ->> 1 as integer), cast(seul_score ->> 1 as integer)
+        ) as side_2_rounds,
 
         -- « 63:00 » : minutes puis secondes, les minutes dépassant l'heure.
         cast(split_part(carte ->> 'length', ':', 1) as integer) * 60

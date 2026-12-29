@@ -1,8 +1,9 @@
 """Lecture d'un match écrit dans la page de son tournoi.
 
 Riot ne sert pas les matchs de la ligue chinoise à Liquipedia : pas d'`ApiMap`,
-donc pas de page de match. Les contributeurs saisissent la feuille à la main, dans
-le tableau ou la liste de matchs du tournoi, en modèles `{{Match}}` et `{{Map}}`.
+donc pas de page de match. Avant l'été 2024, aucune ligue n'en avait. Les
+contributeurs saisissent la feuille à la main, dans le tableau ou la liste de matchs
+du tournoi, en modèles `{{Match}}` et `{{Map}}`.
 
 Le document rendu a la forme de celui de `match_page` : la transformation ne fait
 pas la différence. Il en dit moins — ni dégâts, ni KAST, ni premiers kills, ni
@@ -24,7 +25,15 @@ _SUBPAGE = re.compile(r"\{\{\s*ShowStandings\s*\|\s*page=([^|}\n]+)", re.IGNOREC
 _DATE = re.compile(
     r"(\w+ \d{1,2}, \d{4}|\d{4}-\d\d-\d\d)[\s-]+(\d{1,2}:\d{2})\s*\{\{Abbr/(\w+)\}\}"
 )
-_ZONES = {"CST": timezone(timedelta(hours=8)), "UTC": UTC}
+_ZONES = {
+    "UTC": UTC,
+    "CET": timezone(timedelta(hours=1)),
+    "CEST": timezone(timedelta(hours=2)),
+    "CST": timezone(timedelta(hours=8)),
+    "KST": timezone(timedelta(hours=9)),
+    "PDT": timezone(timedelta(hours=-7)),
+    "PST": timezone(timedelta(hours=-8)),
+}
 """Sur ces pages, CST est l'heure de Pékin. Un fuseau inconnu ne donne pas de date."""
 
 _OTHER = {"atk": "def", "def": "atk"}
@@ -32,8 +41,13 @@ _SPELLING = {"kayo": "KAY/O", "kay/o": "KAY/O"}
 
 
 def standings_pages(wikitext: str) -> list[str]:
-    """Les sous-pages où le tournoi range ses poules, d'après ses tableaux de classement."""
-    return list(dict.fromkeys(name.strip() for name in _SUBPAGE.findall(wikitext)))
+    """Les sous-pages où le tournoi range ses poules, d'après ses tableaux de classement.
+
+    MediaWiki rend un titre sans soulignés, même demandé avec : on les retire ici, sans
+    quoi la page reçue ne se rattache plus à son tournoi.
+    """
+    names = (name.replace("_", " ").strip() for name in _SUBPAGE.findall(wikitext))
+    return list(dict.fromkeys(names))
 
 
 def embedded_matches(wikitext: str) -> Iterator[tuple[str, str]]:
